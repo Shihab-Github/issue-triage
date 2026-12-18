@@ -1,0 +1,22 @@
+# Secrets: never commit these
+.env
+.env.*
+*.pem
+*.key
+credentials*
+
+# Go build output
+bin/
+*.exe
+*.test
+*.out
+
+# Local data and logs
+pgdata/
+tmp/
+*.log
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/
