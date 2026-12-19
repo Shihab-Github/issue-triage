@@ -1,0 +1,31 @@
+export default function App() {
+  return (
+    <div className="flex h-full flex-col bg-slate-50 text-slate-900">
+      <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3">
+        <h1 className="text-lg font-semibold">Issue Triage</h1>
+        <p className="text-sm text-slate-500">Review the AI's work before it reaches GitHub</p>
+      </header>
+
+      <main className="flex min-h-0 flex-1">
+        <aside
+          aria-label="Issue queue"
+          className="w-96 shrink-0 overflow-y-auto border-r border-slate-200 bg-white p-4"
+        >
+          <h2 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Queue</h2>
+          <p className="mt-2 text-sm text-slate-500">
+            Issues waiting for review will appear here (Milestone 4).
+          </p>
+        </aside>
+
+        <section aria-label="Issue detail" className="flex-1 overflow-y-auto p-6">
+          <h2 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            Issue under review
+          </h2>
+          <p className="mt-2 text-sm text-slate-500">
+            Labels, duplicates and the draft reply will appear here (Milestone 5).
+          </p>
+        </section>
+      </main>
+    </div>
+  );
+}
