@@ -11,3 +11,4 @@ Status: work in progress.
 | `cmd/`      | Go entry points (command-line programs and the server)    |
 | `internal/` | Go packages: Bedrock client and triage logic              |
 | `web/`      | React + TypeScript review dashboard (see `web/README.md`) |
+| `docs/`     | API contract between the backend and the dashboard        |

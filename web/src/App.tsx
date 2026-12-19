@@ -1,3 +1,5 @@
+import ContractCheck from './components/ContractCheck';
+
 export default function App() {
   return (
     <div className="flex h-full flex-col bg-slate-50 text-slate-900">
@@ -24,6 +26,14 @@ export default function App() {
           <p className="mt-2 text-sm text-slate-500">
             Labels, duplicates and the draft reply will appear here (Milestone 5).
           </p>
+
+          <h2 className="mt-8 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            API contract check (Milestone 2)
+          </h2>
+          <p className="mt-2 text-sm text-slate-500">
+            Two sample payloads run through the same schema the API client uses.
+          </p>
+          <ContractCheck />
         </section>
       </main>
     </div>
