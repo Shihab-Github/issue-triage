@@ -1,7 +1,8 @@
 import { delay, http, HttpResponse } from 'msw';
 import { API_BASE_URL } from '../api/config';
 import { reviewDecisionSchema } from '../domain/issue';
-import { applyReview, listIssues } from './db';
+import { applyReview, findIssue, hasFailedDraftBefore, listIssues, markDraftFailed } from './db';
+import { chooseFailure, createDraftStream } from './draftStream';
 
 /*
  * The mock backend's endpoints. Each handler plays the part the Go server will
@@ -54,5 +55,34 @@ export const handlers = [
     }
 
     return HttpResponse.json(updated);
+  }),
+
+  // POST /api/issues/:number/draft
+  // Answers with a stream of server-sent events instead of one JSON document.
+  http.post(`${API_BASE_URL}/issues/:number/draft`, async ({ params }) => {
+    const rawNumber = params['number'];
+    const issueNumber = typeof rawNumber === 'string' ? Number(rawNumber) : Number.NaN;
+    if (!Number.isInteger(issueNumber) || issueNumber < 1) {
+      return errorResponse('The issue number in the URL is not valid.', 400);
+    }
+
+    const issue = findIssue(issueNumber);
+    if (issue === undefined) {
+      return errorResponse(`There is no issue with number ${issueNumber}.`, 404);
+    }
+
+    const failure = chooseFailure(issueNumber, hasFailedDraftBefore(issueNumber));
+    if (failure !== null) {
+      markDraftFailed(issueNumber);
+    }
+
+    // The response is returned as soon as the stream EXISTS; its body fills in
+    // over time. That is the whole idea of streaming.
+    return new HttpResponse(createDraftStream(issue, failure), {
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+      },
+    });
   }),
 ];

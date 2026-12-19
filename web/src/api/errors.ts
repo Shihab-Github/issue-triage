@@ -33,3 +33,14 @@ export class ContractError extends Error {
     this.zodError = zodError;
   }
 }
+
+// A stream that started fine but did not finish: the server reported a failure
+// part-way through, or the connection closed before the last event arrived.
+// It is separate from ApiError because the HTTP status was a success (200); the
+// failure happened later, which a status code cannot express.
+export class StreamError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'StreamError';
+  }
+}

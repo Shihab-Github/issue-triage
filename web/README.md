@@ -15,7 +15,7 @@ checkpoint: the AI proposes, a maintainer decides.
 | 3   | Mock backend                  | Done        |
 | 4   | Issue queue                   | Done        |
 | 5   | Detail pane                   | Done        |
-| 6   | Streaming draft replies       | Not started |
+| 6   | Streaming draft replies       | Done        |
 | 7   | Approve and reject            | Not started |
 | 8   | Keyboard workflow             | Not started |
 | 9   | Accessibility and dark mode   | Not started |
@@ -37,10 +37,11 @@ checkpoint: the AI proposes, a maintainer decides.
 
 ```
 src/
-  api/          API client, error types, query client and hooks
+  api/          API client, streaming reader, error types, query client and hooks
   components/   React components (queue/ for the list, detail/ for the review
                 pane, ui/ for small pieces)
   domain/       Data shapes (Zod schemas) and business rules
+  hooks/        Custom React hooks (the draft-reply stream)
   lib/          Pure helper functions (filtering, edits, date formatting)
   mocks/        Mock backend used while the real one does not exist
   store/        Client-side state (UI state and the reviewer's edits)
@@ -120,6 +121,42 @@ Design decisions worth knowing:
   so switching issues builds a fresh view and the scroll position starts at the top.
 - **Issue text is untrusted.** Bodies are rendered as plain text, never as HTML.
 
+### Streaming draft replies
+
+The AI can write a reply for the reviewer. It does not arrive as one response but
+as a stream of small events (server-sent events), so the text appears word by word
+while the reviewer watches, instead of a spinner followed by a wall of text. The
+wire format is specified in [`docs/API.md`](../docs/API.md#the-draft-stream).
+
+How the pieces fit:
+
+- **`api/sse.ts`** parses the event format. Network chunks do not respect message
+  boundaries (one chunk can hold half a line, or three messages), so it buffers and
+  acts only on complete lines. It also handles multi-byte characters split between
+  chunks and all three line-ending styles. The browser's `EventSource` cannot be
+  used, because it only supports GET requests.
+- **`api/draft.ts`** reads the stream with `fetch` and validates every event with
+  Zod. A stream only counts as finished if the server's explicit `done` event
+  arrived: a closed connection with no `done` is a failure, because from the client
+  a cut-off stream and a finished one both just "end".
+- **`hooks/draftState.ts`** models the request as a state machine (idle, streaming,
+  done, cancelled, error). Its reducer ignores events that make no sense, which
+  protects against races such as pressing Stop just as the last word arrives.
+- **`hooks/useDraftReply.ts`** runs the request, writes the words into the edits
+  store as they arrive, and cancels with an `AbortController`.
+
+Behaviour decisions:
+
+- **A failed draft never destroys the reviewer's work.** If a stream fails, the text
+  that was in the editor before comes back. Half a sentence from a broken stream is
+  not a draft.
+- **Stop keeps what was received.** A reviewer may be happy with the first two
+  paragraphs.
+- **Leaving cancels.** Switching to another issue closes the connection, so no
+  stream keeps running (and costing money) for an issue nobody is looking at.
+- **Quiet for screen readers.** Only milestones are announced (thinking, finished,
+  stopped, failed), never each word.
+
 ### Mock backend
 
 The Go backend is not ready, so the dashboard develops against a mock that
@@ -132,7 +169,9 @@ browser:
 2. `db.ts` keeps them in memory and applies review decisions. A page reload
    resets it.
 3. `handlers.ts` defines the endpoints, validates requests, and returns the
-   `400` and `404` errors a real server would.
+   `400` and `404` errors a real server would. The draft endpoint streams its
+   answer, and fails on purpose for some issues (numbers divisible by 9 or 13) on
+   the first attempt, so error handling and retry can be tried by hand.
 4. A Service Worker (`public/mockServiceWorker.js`) intercepts the browser's
    `fetch` calls and hands them to those handlers. The app code is unaware: it
    calls the same API client either way.

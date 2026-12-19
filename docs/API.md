@@ -16,7 +16,8 @@ All bodies are JSON. Field names are `camelCase`.
 | PUT    | `/api/issues/{number}/review` | Record a human decision, return the issue   | 2         |
 | POST   | `/api/issues/{number}/draft`  | Stream a drafted reply (server-sent events) | 6         |
 
-The draft endpoint is specified in Milestone 6, when the dashboard first uses it.
+The draft endpoint answers with a stream, not a JSON document. It is specified
+in [The draft stream](#the-draft-stream).
 
 Behaviour notes:
 
@@ -65,6 +66,65 @@ Behaviour notes:
 | `status` | `approved` or `rejected`     | `pending` is not a valid decision. |
 | `label`  | `bug`, `feature`, `question` | The label after the human's check. |
 | `reply`  | string or `null`             | The reply after the human's edits. |
+
+## The draft stream
+
+`POST /api/issues/{number}/draft` asks the model to write a reply to the issue.
+It has no request body. Instead of waiting for the whole reply, the server sends
+it piece by piece as **server-sent events** (SSE), so the reviewer watches the
+text appear.
+
+The response has status `200` and these headers:
+
+```
+Content-Type: text/event-stream
+Cache-Control: no-cache
+```
+
+The body is a series of messages. Each message is one line starting with `data: `
+followed by a JSON object, and a blank line ends the message:
+
+```
+data: {"type":"delta","text":"Hi @octocat, "}
+
+data: {"type":"delta","text":"thanks for opening this."}
+
+data: {"type":"done"}
+
+```
+
+### Events
+
+| `type`  | Fields    | Meaning                                                           |
+| ------- | --------- | ----------------------------------------------------------------- |
+| `delta` | `text`    | A piece of the reply. The pieces, joined in order, are the reply. |
+| `done`  |           | The reply is complete. This is always the last event.             |
+| `error` | `message` | The server gave up part-way. The reply is incomplete.             |
+
+### Rules
+
+- **`done` is required.** A stream that closes without `done` is treated as a
+  failure (a dropped connection), never as a finished reply. Pieces received so
+  far are discarded.
+- **Pieces are joined exactly as sent.** Include spaces and line breaks inside
+  `text`; the dashboard adds nothing between pieces.
+- **Errors before the stream starts** use a normal HTTP status and a JSON body,
+  like the other endpoints: `404` for an unknown issue, `400` for a bad number.
+  Once the `200` has been sent, failures can only be reported with an `error` event.
+- **The dashboard may cancel at any time** (the reviewer presses Stop, or opens
+  another issue) by closing the connection. The server should notice and stop
+  calling the model, which saves money.
+- Lines starting with `:` are comments. A server may send one every few seconds
+  as a keep-alive.
+
+### Notes for the Go implementation
+
+- Convert the `http.ResponseWriter` to an `http.Flusher` and call `Flush()` after
+  every event. Without flushing, Go buffers the output and the dashboard sees
+  nothing until the end.
+- Watch `r.Context().Done()` to detect a cancelled client.
+- Behind a reverse proxy such as nginx, response buffering must be off (for
+  nginx, the header `X-Accel-Buffering: no`), or the events arrive in one lump.
 
 ## Example
 
@@ -127,6 +187,9 @@ Compared with `internal/triage/types.go` today:
   and `Body`. The dashboard expects `number`, `title` and `body`.
 - **New fields on Issue:** `author`, `createdAt`, `status`, `duplicates`, `reply`.
 - **Classification** already matches: `label`, `confidence`, `reason`.
+- **The draft stream.** `POST /api/issues/{number}/draft` as specified in
+  [The draft stream](#the-draft-stream): flush after every event, always end with
+  `done`, and stop the model call when the client disconnects.
 - **CORS or a proxy.** When the dashboard runs on `localhost:5173` and the Go
   server on another port, the browser blocks requests unless the server allows
   that origin or the Vite dev server proxies `/api` to it.
@@ -144,6 +207,13 @@ the error cases:
 - `PUT /api/issues/{number}/review` validates the body with the same schema the
   dashboard uses and answers `400` for a bad body or issue number, and `404` for
   an unknown issue. Accepted decisions are kept in memory until the page reloads.
+
+- `POST /api/issues/{number}/draft` streams a templated reply built from the
+  issue's author, label and duplicates: a 600 ms "thinking" pause, then one word
+  every 35 ms. To exercise the dashboard's error handling it misbehaves on the
+  **first** attempt for some issues, and works on the retry:
+  - issue numbers divisible by 9 send an `error` event after a few words;
+  - issue numbers divisible by 13 close the connection without `done`.
 
 To use a real backend instead, set `VITE_USE_MOCKS=false` and point
 `VITE_API_BASE_URL` at it.

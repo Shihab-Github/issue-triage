@@ -39,3 +39,19 @@ export function applyReview(issueNumber: number, decision: ReviewDecision): Issu
   issues = issues.map((issue) => (issue.number === issueNumber ? updated : issue));
   return updated;
 }
+
+// Remembers which issues already had a failed draft attempt, so the mock fails
+// each one only once and a retry can succeed.
+const issuesWithFailedDraft = new Set<number>();
+
+export function findIssue(issueNumber: number): Issue | undefined {
+  return issues.find((issue) => issue.number === issueNumber);
+}
+
+export function hasFailedDraftBefore(issueNumber: number): boolean {
+  return issuesWithFailedDraft.has(issueNumber);
+}
+
+export function markDraftFailed(issueNumber: number): void {
+  issuesWithFailedDraft.add(issueNumber);
+}

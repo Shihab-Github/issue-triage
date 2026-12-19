@@ -1,5 +1,6 @@
 import { useIssueQuery } from '../../api/queries';
 import type { Issue } from '../../domain/issue';
+import { useDraftReply } from '../../hooks/useDraftReply';
 import {
   getEffectiveLabel,
   getEffectiveReply,
@@ -61,6 +62,7 @@ function IssueDetailContent({ issue }: { issue: Issue }) {
   const discardEdits = useEditsStore((state) => state.discardEdits);
   const discardReplyEdit = useEditsStore((state) => state.discardReplyEdit);
   const selectIssue = useUiStore((state) => state.selectIssue);
+  const draft = useDraftReply(issue.number);
 
   // The screen shows "the AI's value, unless the reviewer changed it". These are
   // derived on every render from the two sources of truth, never stored.
@@ -98,8 +100,14 @@ function IssueDetailContent({ issue }: { issue: Issue }) {
               setReply(issue.number, reply);
             }}
             onRestore={() => {
+              draft.reset();
               discardReplyEdit(issue.number);
             }}
+            draftState={draft.state}
+            onGenerate={() => {
+              draft.start(replyText);
+            }}
+            onStop={draft.cancel}
             readOnly={isLocked}
           />
         </article>
@@ -109,6 +117,9 @@ function IssueDetailContent({ issue }: { issue: Issue }) {
         status={issue.status}
         hasEdits={hasEdits(issue, edits)}
         onDiscardEdits={() => {
+          // Stop a running draft first, or its next word would bring the
+          // discarded edit straight back.
+          draft.reset();
           discardEdits(issue.number);
         }}
       />
