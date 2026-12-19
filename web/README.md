@@ -13,7 +13,7 @@ checkpoint: the AI proposes, a maintainer decides.
 | 1   | Scaffold and CI               | Done        |
 | 2   | Domain types and API contract | Done        |
 | 3   | Mock backend                  | Done        |
-| 4   | Issue queue                   | Not started |
+| 4   | Issue queue                   | Done        |
 | 5   | Detail pane                   | Not started |
 | 6   | Streaming draft replies       | Not started |
 | 7   | Approve and reject            | Not started |
@@ -26,9 +26,24 @@ checkpoint: the AI proposes, a maintainer decides.
 - React 19 and TypeScript (strict mode)
 - Vite for development and builds
 - Tailwind CSS v4 for styling
+- TanStack Query for server state (fetching, caching, retries)
+- Zustand for UI state (filters, selection)
+- TanStack Virtual for the long issue list
 - Zod for runtime validation of API data
 - Mock Service Worker (MSW) for the mock backend
 - oxlint and Prettier, enforced in CI
+
+## Project structure
+
+```
+src/
+  api/          API client, error types, query client and hooks
+  components/   React components (queue/ for the list, ui/ for small pieces)
+  domain/       Data shapes (Zod schemas) and business rules
+  lib/          Pure helper functions (filtering, date formatting)
+  mocks/        Mock backend used while the real one does not exist
+  store/        UI state
+```
 
 ## Architecture notes
 
@@ -45,6 +60,33 @@ every response and throws one of two errors from `src/api/errors.ts`:
 
 The full contract, which the Go backend has to follow, is in
 [`docs/API.md`](../docs/API.md).
+
+### Two kinds of state
+
+The app keeps two kinds of state in two different tools, on purpose:
+
+- **Server state** (the issues) belongs to TanStack Query. It fetches, caches,
+  deduplicates requests (the header and the queue share one request), cancels
+  requests nobody needs any more, and retries only failures that can pass by
+  themselves (no network, 5xx), never contract errors or 404s.
+- **UI state** (which filters are on, which issue is selected) belongs to a small
+  Zustand store. It exists only in the browser and nothing else needs to fetch
+  it.
+
+### The issue queue
+
+- **Filtering** is done by pure functions in `src/lib/filterIssues.ts`: status,
+  label, "low confidence only", and a free-text search where every word must
+  match the title, body, author or `#number`. Keeping the logic out of the
+  components makes it easy to reason about and to test.
+- **Virtualization** (`IssueList.tsx`) renders only the rows that are on screen,
+  plus a few extra, so the list stays fast however many issues there are. Rows
+  expose `aria-posinset` and `aria-setsize`, so screen readers still announce
+  "item 57 of 196".
+- **Low confidence** (below 60%, defined once in `src/domain/confidence.ts`) is
+  marked with text, not only colour, so reviewers know where to look harder.
+- The search text is deferred with `useDeferredValue`, so typing stays responsive
+  while the list catches up.
 
 ### Mock backend
 

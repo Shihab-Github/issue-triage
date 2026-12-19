@@ -1,7 +1,9 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App.tsx';
+import { queryClient } from './api/queryClient';
 import { enableMocking } from './mocks/enable';
 
 const rootElement = document.getElementById('root');
@@ -23,7 +25,10 @@ async function start(root: HTMLElement): Promise<void> {
 
   createRoot(root).render(
     <StrictMode>
-      <App />
+      {/* Makes the query cache available to every component below. */}
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
     </StrictMode>,
   );
 }
