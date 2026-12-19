@@ -1,0 +1,58 @@
+import { delay, http, HttpResponse } from 'msw';
+import { API_BASE_URL } from '../api/config';
+import { reviewDecisionSchema } from '../domain/issue';
+import { applyReview, listIssues } from './db';
+
+/*
+ * The mock backend's endpoints. Each handler plays the part the Go server will
+ * play later, following docs/API.md exactly.
+ */
+
+// Real networks are not instant. A short delay makes loading states visible
+// while we build the UI, and keeps us honest about handling them.
+const NETWORK_DELAY_MS = 400;
+
+function errorResponse(message: string, status: number) {
+  return HttpResponse.json({ error: message }, { status });
+}
+
+export const handlers = [
+  // GET /api/issues
+  http.get(`${API_BASE_URL}/issues`, async () => {
+    await delay(NETWORK_DELAY_MS);
+    return HttpResponse.json(listIssues());
+  }),
+
+  // PUT /api/issues/:number/review
+  http.put(`${API_BASE_URL}/issues/:number/review`, async ({ params, request }) => {
+    await delay(NETWORK_DELAY_MS);
+
+    // Path parameters arrive as strings, so convert and check the number.
+    const rawNumber = params['number'];
+    const issueNumber = typeof rawNumber === 'string' ? Number(rawNumber) : Number.NaN;
+    if (!Number.isInteger(issueNumber) || issueNumber < 1) {
+      return errorResponse('The issue number in the URL is not valid.', 400);
+    }
+
+    // A real server must not trust what it receives, so the mock validates the
+    // body with the same schema the dashboard uses before sending.
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return errorResponse('The request body is not valid JSON.', 400);
+    }
+
+    const parsed = reviewDecisionSchema.safeParse(body);
+    if (!parsed.success) {
+      return errorResponse('The request body does not match the review decision contract.', 400);
+    }
+
+    const updated = applyReview(issueNumber, parsed.data);
+    if (updated === undefined) {
+      return errorResponse(`There is no issue with number ${issueNumber}.`, 404);
+    }
+
+    return HttpResponse.json(updated);
+  }),
+];

@@ -6,6 +6,7 @@ import {
   type Issue,
   type ReviewDecision,
 } from '../domain/issue';
+import { API_BASE_URL } from './config';
 import { ApiError, ContractError } from './errors';
 
 /*
@@ -15,11 +16,6 @@ import { ApiError, ContractError } from './errors';
  * sees it. That check is the "trust boundary": data outside it (the network)
  * is untrusted, data inside it (the app) has a known, typed shape.
  */
-
-// Where the API lives. In development with the mock backend this is "/api" on
-// the same origin. Set VITE_API_BASE_URL (see .env.example) to point somewhere
-// else, for example a deployed backend.
-const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
 async function requestJson<TSchema extends z.ZodType>(
   path: string,

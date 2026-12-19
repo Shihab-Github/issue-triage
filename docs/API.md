@@ -18,6 +18,14 @@ All bodies are JSON. Field names are `camelCase`.
 
 The draft endpoint is specified in Milestone 6, when the dashboard first uses it.
 
+Behaviour notes:
+
+- `GET /api/issues` returns the **newest issue first**. The dashboard shows the
+  list in the order it receives it.
+- `PUT .../review` replaces the issue's `status` and `reply`, and sets
+  `classification.label` to the label the reviewer chose. `confidence` and
+  `reason` keep the values the model reported.
+
 ## Types
 
 ### Issue
@@ -122,3 +130,20 @@ Compared with `internal/triage/types.go` today:
 - **CORS or a proxy.** When the dashboard runs on `localhost:5173` and the Go
   server on another port, the browser blocks requests unless the server allows
   that origin or the Vite dev server proxies `/api` to it.
+
+## The mock backend
+
+Until the Go server exists, the dashboard runs against a mock backend built with
+[Mock Service Worker](https://mswjs.io) (`web/src/mocks/`). It runs inside the
+browser, so no server needs to be started. It follows this contract, including
+the error cases:
+
+- `GET /api/issues` returns 250 generated issues, with a 400 ms delay so loading
+  states are visible. The data is deterministic: the same seed always produces
+  the same issues.
+- `PUT /api/issues/{number}/review` validates the body with the same schema the
+  dashboard uses and answers `400` for a bad body or issue number, and `404` for
+  an unknown issue. Accepted decisions are kept in memory until the page reloads.
+
+To use a real backend instead, set `VITE_USE_MOCKS=false` and point
+`VITE_API_BASE_URL` at it.

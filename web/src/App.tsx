@@ -1,4 +1,5 @@
 import ContractCheck from './components/ContractCheck';
+import MockApiCheck from './components/MockApiCheck';
 
 export default function App() {
   return (
@@ -26,6 +27,15 @@ export default function App() {
           <p className="mt-2 text-sm text-slate-500">
             Labels, duplicates and the draft reply will appear here (Milestone 5).
           </p>
+
+          <h2 className="mt-8 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            Mock backend check (Milestone 3)
+          </h2>
+          <p className="mt-2 text-sm text-slate-500">
+            The real API client loads issues from the mock backend, which answers like the Go server
+            will.
+          </p>
+          <MockApiCheck />
 
           <h2 className="mt-8 text-xs font-semibold tracking-wide text-slate-500 uppercase">
             API contract check (Milestone 2)
