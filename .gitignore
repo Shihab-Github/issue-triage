@@ -20,3 +20,14 @@ tmp/
 .DS_Store
 .idea/
 .vscode/
+
+# Frontend dependencies and build output
+node_modules/
+dist/
+build/
+.next/
+.vite/
+coverage/
+
+# Allow example env files, ignore real ones
+!.env.example
