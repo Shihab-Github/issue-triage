@@ -1,4 +1,4 @@
-import DetailPlaceholder from './components/DetailPlaceholder';
+import IssueDetail from './components/detail/IssueDetail';
 import PendingCount from './components/PendingCount';
 import IssueQueue from './components/queue/IssueQueue';
 
@@ -23,8 +23,11 @@ export default function App() {
           <IssueQueue />
         </aside>
 
-        <section aria-label="Issue detail" className="flex-1 overflow-y-auto p-6">
-          <DetailPlaceholder />
+        {/* The detail pane scrolls inside itself, so this section only has to
+            give it a box to fill. `min-h-0` lets a flex child shrink below its
+            content's height, which is what makes inner scrolling possible. */}
+        <section aria-label="Issue detail" className="min-h-0 flex-1">
+          <IssueDetail />
         </section>
       </main>
     </div>

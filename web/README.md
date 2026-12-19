@@ -14,7 +14,7 @@ checkpoint: the AI proposes, a maintainer decides.
 | 2   | Domain types and API contract | Done        |
 | 3   | Mock backend                  | Done        |
 | 4   | Issue queue                   | Done        |
-| 5   | Detail pane                   | Not started |
+| 5   | Detail pane                   | Done        |
 | 6   | Streaming draft replies       | Not started |
 | 7   | Approve and reject            | Not started |
 | 8   | Keyboard workflow             | Not started |
@@ -27,7 +27,7 @@ checkpoint: the AI proposes, a maintainer decides.
 - Vite for development and builds
 - Tailwind CSS v4 for styling
 - TanStack Query for server state (fetching, caching, retries)
-- Zustand for UI state (filters, selection)
+- Zustand for UI state (filters, selection) and the reviewer's unsaved edits
 - TanStack Virtual for the long issue list
 - Zod for runtime validation of API data
 - Mock Service Worker (MSW) for the mock backend
@@ -38,11 +38,12 @@ checkpoint: the AI proposes, a maintainer decides.
 ```
 src/
   api/          API client, error types, query client and hooks
-  components/   React components (queue/ for the list, ui/ for small pieces)
+  components/   React components (queue/ for the list, detail/ for the review
+                pane, ui/ for small pieces)
   domain/       Data shapes (Zod schemas) and business rules
-  lib/          Pure helper functions (filtering, date formatting)
+  lib/          Pure helper functions (filtering, edits, date formatting)
   mocks/        Mock backend used while the real one does not exist
-  store/        UI state
+  store/        Client-side state (UI state and the reviewer's edits)
 ```
 
 ## Architecture notes
@@ -87,6 +88,37 @@ The app keeps two kinds of state in two different tools, on purpose:
   marked with text, not only colour, so reviewers know where to look harder.
 - The search text is deferred with `useDeferredValue`, so typing stays responsive
   while the list catches up.
+
+### The detail pane
+
+Selecting a row shows everything the AI worked out about that issue, and lets the
+reviewer overrule it:
+
+- **Classification**: the label, the model's confidence and its own reasoning, so
+  the label can be judged and not just trusted. A single-choice label picker (native
+  radio buttons) lets the reviewer change it; the AI's pick stays marked.
+- **Possible duplicates**: earlier issues ranked by similarity, each one a click
+  away. A wrong "duplicate" verdict would close a real bug, so a human decides.
+- **Draft reply**: an editable text area for the reply that will be posted.
+- **Reviewed issues are read-only**: approved or rejected issues show their data
+  but cannot be changed.
+
+Design decisions worth knowing:
+
+- **Only the reviewer's changes are stored.** The edits store (`store/editsStore.ts`)
+  holds just what the human changed, e.g. `{ label: 'bug' }`. The screen shows
+  "the AI's value, unless the reviewer changed it", computed by the pure helpers in
+  `lib/reviewEdits.ts`. The AI's original is never overwritten, so "restore the AI
+  draft" means "forget the edit", and typing a change back to the original counts as
+  no change.
+- **Edits survive navigation.** They live in a store, not in component state, so
+  jumping to another issue and back keeps the text.
+- **One issue out of the cache, no extra request.** `useIssueQuery` uses TanStack
+  Query's `select` to pick one issue from the cached list. `queryOptions` shares
+  the key and fetch function between hooks so they cannot drift apart.
+- **`key` resets per-issue state.** The content is rendered with `key={issue.number}`,
+  so switching issues builds a fresh view and the scroll position starts at the top.
+- **Issue text is untrusted.** Bodies are rendered as plain text, never as HTML.
 
 ### Mock backend
 
