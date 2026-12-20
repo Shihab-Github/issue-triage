@@ -1,6 +1,7 @@
 import { useIssueQuery } from '../../api/queries';
 import type { Issue } from '../../domain/issue';
 import { useDraftReply } from '../../hooks/useDraftReply';
+import { useReviewActions } from '../../hooks/useReviewActions';
 import {
   getEffectiveLabel,
   getEffectiveReply,
@@ -63,6 +64,7 @@ function IssueDetailContent({ issue }: { issue: Issue }) {
   const discardReplyEdit = useEditsStore((state) => state.discardReplyEdit);
   const selectIssue = useUiStore((state) => state.selectIssue);
   const draft = useDraftReply(issue.number);
+  const reviewActions = useReviewActions();
 
   // The screen shows "the AI's value, unless the reviewer changed it". These are
   // derived on every render from the two sources of truth, never stored.
@@ -116,6 +118,18 @@ function IssueDetailContent({ issue }: { issue: Issue }) {
       <ReviewActions
         status={issue.status}
         hasEdits={hasEdits(issue, edits)}
+        replyIsEmpty={replyText.trim() === ''}
+        isSaving={reviewActions.isSaving}
+        isDrafting={draft.state.status === 'streaming'}
+        onApprove={() => {
+          // A streaming draft must not keep writing into a decided issue.
+          draft.reset();
+          reviewActions.approve(issue, chosenLabel, replyText);
+        }}
+        onReject={() => {
+          draft.reset();
+          reviewActions.reject(issue, chosenLabel, replyText);
+        }}
         onDiscardEdits={() => {
           // Stop a running draft first, or its next word would bring the
           // discarded edit straight back.

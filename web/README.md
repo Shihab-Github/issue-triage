@@ -16,7 +16,7 @@ checkpoint: the AI proposes, a maintainer decides.
 | 4   | Issue queue                   | Done        |
 | 5   | Detail pane                   | Done        |
 | 6   | Streaming draft replies       | Done        |
-| 7   | Approve and reject            | Not started |
+| 7   | Approve and reject            | Done        |
 | 8   | Keyboard workflow             | Not started |
 | 9   | Accessibility and dark mode   | Not started |
 | 10  | Polish and demo               | Not started |
@@ -27,7 +27,7 @@ checkpoint: the AI proposes, a maintainer decides.
 - Vite for development and builds
 - Tailwind CSS v4 for styling
 - TanStack Query for server state (fetching, caching, retries)
-- Zustand for UI state (filters, selection) and the reviewer's unsaved edits
+- Zustand for client-side state (filters, selection, the reviewer's unsaved edits, failed decisions)
 - TanStack Virtual for the long issue list
 - Zod for runtime validation of API data
 - Mock Service Worker (MSW) for the mock backend
@@ -157,6 +157,41 @@ Behaviour decisions:
 - **Quiet for screen readers.** Only milestones are announced (thinking, finished,
   stopped, failed), never each word.
 
+### Approving and rejecting
+
+A decision is sent with a TanStack Query **mutation** (`api/reviewMutation.ts`), and
+the screen is updated **optimistically**: the moment the reviewer clicks, the issue
+leaves the queue, the pending count drops and the next issue opens, without waiting
+for the server. The server almost always says yes, so waiting would only make the
+tool feel slow. The mutation has four moments, and each one does a job:
+
+| Moment      | What happens                                                              |
+| ----------- | ------------------------------------------------------------------------- |
+| `onMutate`  | Cancel any list refresh in flight, remember the issue, apply the decision |
+| `onError`   | Put back exactly that one issue, and record the failure for the banner    |
+| `onSuccess` | Replace the prediction with the server's issue, forget the draft edits    |
+| `onSettled` | Refresh the list from the server, once, after the last decision finishes  |
+
+Design decisions worth knowing:
+
+- **Rollback restores one issue, not a snapshot of the list.** If #5 and then #6 are
+  approved quickly and #5 fails, restoring a snapshot taken before #5 would also undo
+  #6, which succeeded. Replacing only #5 cannot (`lib/reviewCache.ts`).
+- **Refresh only after the last decision.** With two decisions in flight, refreshing
+  after the first would bring back server data from before the second and undo its
+  optimistic change. `isMutating(...) === 1` means "I am the last one".
+- **A failure outlives the issue's pane.** After a click the reviewer is already on
+  the next issue, so a failure cannot be shown in the issue's own view. It goes into
+  a store (`store/reviewFailureStore.ts`) read by a banner that stays until the
+  reviewer chooses Try again, Open or Dismiss. The failed decision is kept whole, so
+  Try again sends exactly the same thing. The draft edits are kept too, until success.
+- **Auto-advance** (`hooks/useReviewActions.ts`) moves to the next issue that still
+  needs a decision, looking down the list first and then up. It respects the current
+  filters. If nothing is left, the pane stays on the decided issue as confirmation.
+- **No deciding on half a sentence.** Approve and Reject are disabled while a draft is
+  still streaming.
+- **Rejecting drops the reply.** A rejected issue gets no reply; the contract says so.
+
 ### Mock backend
 
 The Go backend is not ready, so the dashboard develops against a mock that
@@ -170,8 +205,9 @@ browser:
    resets it.
 3. `handlers.ts` defines the endpoints, validates requests, and returns the
    `400` and `404` errors a real server would. The draft endpoint streams its
-   answer, and fails on purpose for some issues (numbers divisible by 9 or 13) on
-   the first attempt, so error handling and retry can be tried by hand.
+   answer, and fails on purpose on the first attempt for some issues, so error
+   handling and retry can be tried by hand: draft replies for numbers divisible by
+   9 or 13, and review decisions for numbers divisible by 11 (a `500`).
 4. A Service Worker (`public/mockServiceWorker.js`) intercepts the browser's
    `fetch` calls and hands them to those handlers. The app code is unaware: it
    calls the same API client either way.

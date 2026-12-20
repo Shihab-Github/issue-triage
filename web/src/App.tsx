@@ -1,5 +1,7 @@
 import IssueDetail from './components/detail/IssueDetail';
 import PendingCount from './components/PendingCount';
+import ReviewFailures from './components/ReviewFailures';
+import SavingIndicator from './components/SavingIndicator';
 import IssueQueue from './components/queue/IssueQueue';
 
 export default function App() {
@@ -9,9 +11,12 @@ export default function App() {
         <div className="flex items-baseline gap-4">
           <h1 className="text-lg font-semibold">Issue Triage</h1>
           <PendingCount />
+          <SavingIndicator />
         </div>
         <p className="text-sm text-slate-500">Review the AI's work before it reaches GitHub</p>
       </header>
+
+      <ReviewFailures />
 
       <main className="flex min-h-0 flex-1">
         {/* The queue pane is a flex column so its list can fill the remaining

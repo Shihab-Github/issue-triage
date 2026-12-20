@@ -55,3 +55,15 @@ export function hasFailedDraftBefore(issueNumber: number): boolean {
 export function markDraftFailed(issueNumber: number): void {
   issuesWithFailedDraft.add(issueNumber);
 }
+
+// Same idea for review decisions: remember which issues already had a failed
+// attempt, so a retry can succeed.
+const issuesWithFailedReview = new Set<number>();
+
+export function hasFailedReviewBefore(issueNumber: number): boolean {
+  return issuesWithFailedReview.has(issueNumber);
+}
+
+export function markReviewFailed(issueNumber: number): void {
+  issuesWithFailedReview.add(issueNumber);
+}

@@ -1,7 +1,15 @@
 import { delay, http, HttpResponse } from 'msw';
 import { API_BASE_URL } from '../api/config';
 import { reviewDecisionSchema } from '../domain/issue';
-import { applyReview, findIssue, hasFailedDraftBefore, listIssues, markDraftFailed } from './db';
+import {
+  applyReview,
+  findIssue,
+  hasFailedDraftBefore,
+  hasFailedReviewBefore,
+  listIssues,
+  markDraftFailed,
+  markReviewFailed,
+} from './db';
 import { chooseFailure, createDraftStream } from './draftStream';
 
 /*
@@ -12,6 +20,11 @@ import { chooseFailure, createDraftStream } from './draftStream';
 // Real networks are not instant. A short delay makes loading states visible
 // while we build the UI, and keeps us honest about handling them.
 const NETWORK_DELAY_MS = 400;
+
+// Which review requests the mock refuses. Exported so tests can use the same rule.
+export function shouldFailReview(issueNumber: number): boolean {
+  return issueNumber % 11 === 0 && !hasFailedReviewBefore(issueNumber);
+}
 
 function errorResponse(message: string, status: number) {
   return HttpResponse.json({ error: message }, { status });
@@ -47,6 +60,17 @@ export const handlers = [
     const parsed = reviewDecisionSchema.safeParse(body);
     if (!parsed.success) {
       return errorResponse('The request body does not match the review decision contract.', 400);
+    }
+
+    if (findIssue(issueNumber) === undefined) {
+      return errorResponse(`There is no issue with number ${issueNumber}.`, 404);
+    }
+
+    // For issues whose number is divisible by 11, the FIRST attempt fails with a
+    // server error, so the dashboard's rollback can be seen. A retry succeeds.
+    if (shouldFailReview(issueNumber)) {
+      markReviewFailed(issueNumber);
+      return errorResponse('The database is temporarily unavailable.', 500);
     }
 
     const updated = applyReview(issueNumber, parsed.data);

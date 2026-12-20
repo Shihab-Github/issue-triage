@@ -26,6 +26,16 @@ Behaviour notes:
 - `PUT .../review` replaces the issue's `status` and `reply`, and sets
   `classification.label` to the label the reviewer chose. `confidence` and
   `reason` keep the values the model reported.
+- The dashboard sends `reply: null` when it **rejects** an issue (a rejected issue
+  gets no reply) and when it approves with an empty reply box.
+- The dashboard is **optimistic**: it shows the decision as made the moment the
+  reviewer clicks, before this request is answered. A non-2xx answer (or no answer)
+  makes it undo that change and tell the reviewer, so the endpoint must report
+  failure honestly with a status code, never `200` for a decision it did not save.
+- The response must be the **updated issue** in full. The dashboard replaces its
+  own prediction with it.
+- Decisions on different issues can be in flight at the same time, and sending the
+  same decision twice (a retry) must be safe.
 
 ## Types
 
@@ -207,6 +217,8 @@ the error cases:
 - `PUT /api/issues/{number}/review` validates the body with the same schema the
   dashboard uses and answers `400` for a bad body or issue number, and `404` for
   an unknown issue. Accepted decisions are kept in memory until the page reloads.
+  Issue numbers divisible by 11 answer `500` on the **first** attempt (and change
+  nothing), so rollback and "Try again" can be tried by hand; the retry succeeds.
 
 - `POST /api/issues/{number}/draft` streams a templated reply built from the
   issue's author, label and duplicates: a 600 ms "thinking" pause, then one word
