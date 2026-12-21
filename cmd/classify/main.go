@@ -43,20 +43,17 @@ func run() error {
 		Body:  *body,
 	}
 
-	response, err := client.Ask(ctx, triage.SystemPrompt, triage.BuildUserMessage(issue))
+	classifier := triage.NewClassifier(client)
+
+	result, err := classifier.Classify(ctx, issue)
+
 	if err != nil {
 		return err
 	}
 
-	classification, err := triage.ParseClassification(response.Text)
-	if err != nil {
-		fmt.Println("raw model output:", response.Text)
-		return err
-	}
-
-	fmt.Printf("label:      %s\n", classification.Label)
-	fmt.Printf("confidence: %.2f\n", classification.Confidence)
-	fmt.Printf("reason:     %s\n", classification.Reason)
-	fmt.Printf("tokens:     %d in, %d out\n", response.InputTokens, response.OutputTokens)
+	fmt.Printf("label:      %s\n", result.Classification.Label)
+	fmt.Printf("confidence: %.2f\n", result.Classification.Confidence)
+	fmt.Printf("reason:     %s\n", result.Classification.Reason)
+	fmt.Printf("tokens:     %d in, %d out\n", result.InputTokens, result.OutputTokens)
 	return nil
 }
