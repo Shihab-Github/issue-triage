@@ -1,4 +1,5 @@
 import type { ReviewStatus } from '../../domain/issue';
+import Kbd from '../ui/Kbd';
 
 type ReviewActionsProps = {
   status: ReviewStatus;
@@ -61,17 +62,25 @@ export default function ReviewActions({
         type="button"
         disabled={isSaving || isDrafting}
         onClick={onApprove}
-        className={`rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_FOCUS}`}
+        aria-keyshortcuts="A"
+        className={`flex items-center gap-2 rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_FOCUS}`}
       >
         Approve
+        <Kbd decorative className="border-emerald-400 text-emerald-100">
+          a
+        </Kbd>
       </button>
       <button
         type="button"
         disabled={isSaving || isDrafting}
         onClick={onReject}
-        className={`rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_FOCUS}`}
+        aria-keyshortcuts="X"
+        className={`flex items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_FOCUS}`}
       >
         Reject
+        <Kbd decorative className="border-slate-300 bg-slate-50 text-slate-600">
+          x
+        </Kbd>
       </button>
 
       <p className="text-sm text-slate-500">{describeApproval(replyIsEmpty, isDrafting)}</p>

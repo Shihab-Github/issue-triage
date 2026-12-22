@@ -1,5 +1,6 @@
 import { LABELS } from '../../domain/issue';
 import { hasActiveFilters, type LabelFilter, type StatusFilter } from '../../lib/filterIssues';
+import { SEARCH_INPUT_ID } from '../../lib/shortcuts';
 import { useUiStore } from '../../store/uiStore';
 
 const STATUS_OPTIONS: ReadonlyArray<{ value: StatusFilter; text: string }> = [
@@ -29,15 +30,26 @@ export default function FilterBar({ statusCounts, visibleCount, totalCount }: Fi
   return (
     <div className="space-y-3 border-b border-slate-200 bg-white p-4">
       <div>
-        <label htmlFor="issue-search" className="sr-only">
+        <label htmlFor={SEARCH_INPUT_ID} className="sr-only">
           Search issues
         </label>
         <input
-          id="issue-search"
+          id={SEARCH_INPUT_ID}
           type="search"
+          aria-keyshortcuts="/"
           value={filters.searchText}
           onChange={(event) => {
             updateFilters({ searchText: event.target.value });
+          }}
+          onKeyDown={(event) => {
+            // Esc or Enter hands the keyboard back to the shortcuts. The typed
+            // text stays, so j and k now walk through the search results.
+            // preventDefault stops the browser's own Esc behaviour for search
+            // boxes, which would erase the text.
+            if (event.key === 'Escape' || event.key === 'Enter') {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
           }}
           placeholder="Search title, text, author or #number"
           className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-sky-600"

@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import type { Issue } from '../../domain/issue';
 import IssueRow from './IssueRow';
 
@@ -48,6 +48,28 @@ export default function IssueList({
   useEffect(() => {
     scrollElementRef.current?.scrollTo({ top: 0 });
   }, [scrollResetKey]);
+
+  // Keep the selected row on screen. Pressing "j" fifty times would otherwise
+  // select rows far below the visible part of the list, and the reviewer would
+  // be looking at an issue with no sign of where it sits in the queue.
+  //
+  // Only a CHANGE OF SELECTION triggers this (see the dependency list). If it
+  // also ran whenever the list changed, a background refresh would drag the
+  // view back to the selected row while the reviewer was scrolling elsewhere.
+  // `useEffectEvent` lets the effect read the current list without depending
+  // on it.
+  const scrollToSelected = useEffectEvent(() => {
+    const selectedIndex = issues.findIndex((issue) => issue.number === selectedIssueNumber);
+    if (selectedIndex !== -1) {
+      // "auto" scrolls only if the row is not already fully visible, and then
+      // by the smallest amount that brings it into view.
+      virtualizer.scrollToIndex(selectedIndex, { align: 'auto' });
+    }
+  });
+
+  useEffect(() => {
+    scrollToSelected();
+  }, [selectedIssueNumber]);
 
   return (
     <div ref={scrollElementRef} className="min-h-0 flex-1 overflow-y-auto">

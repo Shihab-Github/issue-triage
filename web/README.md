@@ -21,6 +21,8 @@ GitHub until a person has looked at it, corrected it if needed, and approved it.
   new draft that streams in word by word (with Stop).
 - **Approve or reject** with an instant response: the screen updates immediately,
   and is rolled back with a clear message if the server refuses.
+- **Work from the keyboard**: move through the queue, decide, and search without
+  touching the mouse. Press `?` in the app to see the shortcuts.
 
 ## Quick start
 
@@ -48,6 +50,11 @@ same way. A page reload resets everything.
 | Generate a draft for **#195**                     | The connection drops with no warning, and is reported as a failure                  |
 | Open **#341**, type a reply and click **Approve** | It looks done, then rolls back with a banner. **Try again** sends the same decision |
 | Approve two issues in quick succession            | The header shows "Saving 2 decisions…"                                              |
+| Press `j` and `k`                                 | The open issue moves down and up the queue, and the list scrolls to follow          |
+| Press `/`, type, then press `Esc`                 | The search box takes focus and the typed text is kept; `j` and `k` walk the results |
+| Open an issue and press `a`, or `x`               | Approve or reject, with the same instant update as the buttons                      |
+| Hold down `a`                                     | Exactly one issue is approved, not a whole page of them                             |
+| Press `?`                                         | A dialog lists every shortcut; `Esc` closes it                                      |
 
 ## Tech stack
 
@@ -142,6 +149,49 @@ State is split by where it comes from, and each kind has one owner:
 - **Issue text is untrusted.** Bodies are written by strangers, so they are rendered as
   plain text, never as HTML.
 
+### Keyboard workflow
+
+Reviewing hundreds of issues is repetitive work, and the fastest tool for repetitive
+work is the keyboard. The shortcuts are single keys, like Gmail's or GitHub's:
+
+| Key | Action                     |
+| --- | -------------------------- |
+| `j` | Next issue                 |
+| `k` | Previous issue             |
+| `/` | Focus the search box       |
+| `a` | Approve the open issue     |
+| `x` | Reject the open issue      |
+| `?` | Show or hide the shortcuts |
+
+How it is built:
+
+- **One table is the source of truth** (`lib/shortcuts.ts`). The key matching and the help
+  dialog both read it, so the dialog can never list a key that does not work.
+- **A pure function decides what a key press means** (`actionForKeyEvent`). It takes a plain
+  object and returns an action name or `null`, so every rule can be tested without a browser.
+- **One hook owns the listener** (`hooks/useShortcuts.ts`). Components give it the handlers
+  they own: `App` handles `j`, `k`, `/` and `?`; the detail pane handles `a` and `x`, because
+  only it knows the open issue's label and reply. A missing handler means the key is ignored.
+- **The keyboard and the buttons run the same functions.** `a` calls the very `approve()` the
+  button calls, so the keyboard cannot skip a step (such as stopping a running draft), now or
+  after a later change.
+
+Rules that keep the shortcuts safe:
+
+- **Never while typing.** Keys are ignored in text boxes, text areas and drop-downs, so a reply
+  containing the letter "a" does not approve anything.
+- **Never as a key combination.** Ctrl, Cmd and Alt are left to the browser (Cmd+A selects all).
+  Shift is not checked, because on a German keyboard `/` is Shift+7 and `?` is Shift+ß.
+- **A held-down decision key counts once.** Browsers repeat a held key about 30 times a second;
+  navigation may repeat, decisions may not.
+- **Same limits as the buttons.** Nothing happens on an already decided issue, while a decision
+  is saving, or while a draft is still streaming.
+- **The help dialog is a native `<dialog>`**, opened with `showModal()`. The browser provides the
+  focus trap, `Esc` to close and the inert page behind it, instead of hand-written code. The
+  shortcuts are paused while it is open.
+- **The selected row stays on screen.** After a change of selection, the virtualized list scrolls
+  just far enough to show it.
+
 ### Streaming draft replies
 
 The reply does not arrive as one response but as a stream of small events
@@ -216,13 +266,14 @@ web/
   src/
     api/         The API client, streaming reader, error types, query client,
                  query hooks and the review mutation
-    components/
+    components/  Header pieces (pending count, saving indicator, failure banner,
+                 shortcut help) and the three folders below
       queue/     The issue list: filter bar, virtualized list, rows
       detail/    The review pane: header, label picker, duplicates, reply editor, actions
       ui/        Small shared pieces (badges)
     domain/      Data shapes (Zod schemas) and business rules
-    hooks/       Custom hooks: the draft stream and review actions
-    lib/         Pure helper functions: filtering, edits, cache updates, dates
+    hooks/       Custom hooks: the draft stream, review actions and keyboard shortcuts
+    lib/         Pure helper functions: filtering, edits, cache updates, shortcuts, dates
     mocks/       The mock backend
     store/       Zustand stores
   .env.example   Documented configuration
@@ -262,19 +313,20 @@ GitHub Actions runs install, lint, format check and build on every change under 
 | 5   | Detail pane                   | Done        |
 | 6   | Streaming draft replies       | Done        |
 | 7   | Approve and reject            | Done        |
-| 8   | Keyboard workflow             | Not started |
+| 8   | Keyboard workflow             | Done        |
 | 9   | Accessibility and dark mode   | Not started |
 | 10  | Polish and demo               | Not started |
 
-Next up: single-key shortcuts for moving through the queue and deciding, then a full
-accessibility pass and a dark theme, then screenshots and a hosted demo.
+Next up: a full accessibility pass (the queue as a proper listbox, a screen-reader review) and
+a dark theme, then screenshots and a hosted demo.
 
 ## Known limitations
 
 - The backend is a mock. The contract is written down, but no real server has been tested
   against it yet.
 - Decisions cannot be undone from the UI, because the contract has no "back to pending"
-  call.
+  call. This matters more with single-key shortcuts: a deliberate second press of `a` approves
+  the next issue straight away. An undo toast is the natural fix and needs a contract change.
 - Regenerating a draft replaces the text in the editor (a failed attempt restores it, a
   successful one does not).
 - The repository has no automated test suite yet. Behaviour has been checked with scripts

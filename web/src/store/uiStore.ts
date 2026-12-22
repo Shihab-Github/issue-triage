@@ -12,14 +12,18 @@ import { INITIAL_FILTERS, NO_FILTERS, type IssueFilters } from '../lib/filterIss
 type UiState = {
   selectedIssueNumber: number | null;
   filters: IssueFilters;
+  // Whether the keyboard-shortcuts dialog is open.
+  isHelpOpen: boolean;
   selectIssue: (issueNumber: number | null) => void;
   updateFilters: (changes: Partial<IssueFilters>) => void;
   clearFilters: () => void;
+  setHelpOpen: (isOpen: boolean) => void;
 };
 
 export const useUiStore = create<UiState>()((set) => ({
   selectedIssueNumber: null,
   filters: INITIAL_FILTERS,
+  isHelpOpen: false,
 
   selectIssue: (issueNumber) => {
     set({ selectedIssueNumber: issueNumber });
@@ -33,5 +37,9 @@ export const useUiStore = create<UiState>()((set) => ({
 
   clearFilters: () => {
     set({ filters: NO_FILTERS });
+  },
+
+  setHelpOpen: (isOpen) => {
+    set({ isHelpOpen: isOpen });
   },
 }));

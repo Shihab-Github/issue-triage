@@ -2,6 +2,7 @@ import { useIssueQuery } from '../../api/queries';
 import type { Issue } from '../../domain/issue';
 import { useDraftReply } from '../../hooks/useDraftReply';
 import { useReviewActions } from '../../hooks/useReviewActions';
+import { useShortcuts } from '../../hooks/useShortcuts';
 import {
   getEffectiveLabel,
   getEffectiveReply,
@@ -74,6 +75,31 @@ function IssueDetailContent({ issue }: { issue: Issue }) {
   // Only pending issues can still be changed.
   const isLocked = issue.status !== 'pending';
 
+  const isDrafting = draft.state.status === 'streaming';
+
+  // The buttons and the keyboard shortcuts run these SAME two functions. There is
+  // no second code path for the keyboard that could forget a step (such as
+  // stopping a running draft) or drift out of step with the buttons later.
+  function approve(): void {
+    // A streaming draft must not keep writing into a decided issue.
+    draft.reset();
+    reviewActions.approve(issue, chosenLabel, replyText);
+  }
+
+  function reject(): void {
+    draft.reset();
+    reviewActions.reject(issue, chosenLabel, replyText);
+  }
+
+  // The shortcuts follow the same conditions as the buttons: a decided issue is
+  // locked, a decision is already on its way, a draft is half written. When a
+  // condition does not hold, no handler is given and the key does nothing.
+  const canDecide = !isLocked && !reviewActions.isSaving && !isDrafting;
+  useShortcuts({
+    approve: canDecide ? approve : undefined,
+    reject: canDecide ? reject : undefined,
+  });
+
   // Two stacked boxes: the scrolling content (`flex-1`, takes all the space that
   // is left) and the action bar (`shrink-0`, keeps its own height).
   return (
@@ -120,16 +146,9 @@ function IssueDetailContent({ issue }: { issue: Issue }) {
         hasEdits={hasEdits(issue, edits)}
         replyIsEmpty={replyText.trim() === ''}
         isSaving={reviewActions.isSaving}
-        isDrafting={draft.state.status === 'streaming'}
-        onApprove={() => {
-          // A streaming draft must not keep writing into a decided issue.
-          draft.reset();
-          reviewActions.approve(issue, chosenLabel, replyText);
-        }}
-        onReject={() => {
-          draft.reset();
-          reviewActions.reject(issue, chosenLabel, replyText);
-        }}
+        isDrafting={isDrafting}
+        onApprove={approve}
+        onReject={reject}
         onDiscardEdits={() => {
           // Stop a running draft first, or its next word would bring the
           // discarded edit straight back.

@@ -1,9 +1,8 @@
-import { useIssuesQuery } from '../api/queries';
 import { useReviewMutation } from '../api/reviewMutation';
 import type { Issue, Label, ReviewDecision } from '../domain/issue';
-import { filterIssues } from '../lib/filterIssues';
 import { pickNextIssueNumber } from '../lib/reviewCache';
 import { useUiStore } from '../store/uiStore';
+import { useVisibleIssues } from './useVisibleIssues';
 
 /*
  * "Approve" and "Reject" as two simple functions.
@@ -19,8 +18,7 @@ import { useUiStore } from '../store/uiStore';
  */
 export function useReviewActions() {
   const review = useReviewMutation();
-  const { data: allIssues } = useIssuesQuery();
-  const filters = useUiStore((state) => state.filters);
+  const visibleIssues = useVisibleIssues();
   const selectIssue = useUiStore((state) => state.selectIssue);
 
   function decide(
@@ -38,7 +36,6 @@ export function useReviewActions() {
 
     // Work out the next issue BEFORE sending, while the list still shows this
     // issue as pending. Afterwards the optimistic update changes the list.
-    const visibleIssues = filterIssues(allIssues ?? [], filters);
     const nextIssueNumber = pickNextIssueNumber(visibleIssues, issue.number);
 
     review.mutate({ issueNumber: issue.number, decision: { status, label, reply } });

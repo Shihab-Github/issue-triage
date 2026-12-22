@@ -1,10 +1,14 @@
 import IssueDetail from './components/detail/IssueDetail';
+import KeyboardHelp, { KeyboardHelpButton } from './components/KeyboardHelp';
 import PendingCount from './components/PendingCount';
 import ReviewFailures from './components/ReviewFailures';
 import SavingIndicator from './components/SavingIndicator';
 import IssueQueue from './components/queue/IssueQueue';
+import { useQueueShortcuts } from './hooks/useQueueShortcuts';
 
 export default function App() {
+  useQueueShortcuts();
+
   return (
     <div className="flex h-full flex-col bg-slate-50 text-slate-900">
       <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3">
@@ -13,7 +17,10 @@ export default function App() {
           <PendingCount />
           <SavingIndicator />
         </div>
-        <p className="text-sm text-slate-500">Review the AI's work before it reaches GitHub</p>
+        <div className="flex items-center gap-4">
+          <p className="text-sm text-slate-500">Review the AI's work before it reaches GitHub</p>
+          <KeyboardHelpButton />
+        </div>
       </header>
 
       <ReviewFailures />
@@ -35,6 +42,8 @@ export default function App() {
           <IssueDetail />
         </section>
       </main>
+
+      <KeyboardHelp />
     </div>
   );
 }
