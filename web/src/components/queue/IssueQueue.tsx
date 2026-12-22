@@ -1,7 +1,8 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { describeError } from '../../api/describeError';
 import { useIssuesQuery } from '../../api/queries';
 import { countByStatus, filterIssues } from '../../lib/filterIssues';
+import { QUEUE_EMPTY_ID } from '../../lib/focusTargets';
 import { useUiStore } from '../../store/uiStore';
 import FilterBar from './FilterBar';
 import IssueList from './IssueList';
@@ -10,9 +11,12 @@ function QueueSkeleton() {
   return (
     <div role="status" aria-label="Loading issues" className="flex-1 overflow-hidden">
       {Array.from({ length: 8 }, (_, index) => (
-        <div key={index} className="h-24 animate-pulse border-b border-slate-200 px-4 py-4">
-          <div className="h-4 w-3/4 rounded bg-slate-200" />
-          <div className="mt-3 h-3 w-1/2 rounded bg-slate-100" />
+        <div
+          key={index}
+          className="h-24 animate-pulse border-b border-line px-4 py-4 motion-reduce:animate-none"
+        >
+          <div className="h-4 w-3/4 rounded bg-sunken-strong" />
+          <div className="mt-3 h-3 w-1/2 rounded bg-sunken" />
         </div>
       ))}
     </div>
@@ -21,15 +25,54 @@ function QueueSkeleton() {
 
 function QueueError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div role="alert" className="m-4 rounded border border-rose-200 bg-rose-50 p-4 text-sm">
-      <p className="font-medium text-rose-800">The issues could not be loaded.</p>
-      <p className="mt-1 text-rose-700">{message}</p>
+    <div role="alert" className="m-4 rounded border border-danger-line bg-danger-bg p-4 text-sm">
+      <p className="font-medium text-danger-fg">The issues could not be loaded.</p>
+      <p className="mt-1 text-danger-fg">{message}</p>
       <button
         type="button"
         onClick={onRetry}
-        className="mt-3 rounded border border-rose-300 bg-white px-3 py-1.5 text-rose-800 hover:bg-rose-100"
+        className="mt-3 rounded border border-danger-line bg-surface px-3 py-1.5 text-danger-fg hover:bg-danger-soft"
       >
         Try again
+      </button>
+    </div>
+  );
+}
+
+/*
+ * What the list shows when no issue matches the filters.
+ *
+ * It also rescues the keyboard focus. If the reviewer just decided the last
+ * matching issue, the list (which had the focus) disappears, and the browser
+ * drops the focus on the page itself. On mount we check for that and take the
+ * focus, so the user is not thrown back to the top of the page. A focus that is
+ * somewhere else on purpose (for example in the search box) is left alone.
+ */
+function EmptyQueue({ onClear }: { onClear: () => void }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const active = document.activeElement;
+    if (active === null || active === document.body) {
+      containerRef.current?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  return (
+    <div
+      ref={containerRef}
+      id={QUEUE_EMPTY_ID}
+      // -1 means "can receive focus from a script, but is not a Tab stop".
+      tabIndex={-1}
+      className="p-6 text-center text-sm text-fg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+    >
+      <p>No issues match these filters.</p>
+      <button
+        type="button"
+        onClick={onClear}
+        className="mt-2 font-medium text-link underline hover:text-link-hover"
+      >
+        Clear filters
       </button>
     </div>
   );
@@ -100,16 +143,7 @@ export default function IssueQueue() {
       />
 
       {visibleIssues.length === 0 ? (
-        <div className="p-6 text-center text-sm text-slate-500">
-          <p>No issues match these filters.</p>
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="mt-2 font-medium text-sky-700 underline hover:text-sky-900"
-          >
-            Clear filters
-          </button>
-        </div>
+        <EmptyQueue onClear={clearFilters} />
       ) : (
         <IssueList
           issues={visibleIssues}

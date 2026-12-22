@@ -17,7 +17,7 @@ type ReviewActionsProps = {
 };
 
 const BUTTON_FOCUS =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600';
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
 function describeApproval(replyIsEmpty: boolean, isDrafting: boolean): string {
   if (isDrafting) {
@@ -44,13 +44,12 @@ export default function ReviewActions({
   onReject,
   onDiscardEdits,
 }: ReviewActionsProps) {
-  const barClasses =
-    'flex shrink-0 items-center gap-3 border-t border-slate-200 bg-white px-6 py-3';
+  const barClasses = 'flex shrink-0 items-center gap-3 border-t border-line bg-surface px-6 py-3';
 
   if (status !== 'pending') {
     return (
       <div className={barClasses}>
-        <p className="text-sm text-slate-600">This issue was {status}. No further action needed.</p>
+        <p className="text-sm text-fg-muted">This issue was {status}. No further action needed.</p>
       </div>
     );
   }
@@ -75,15 +74,15 @@ export default function ReviewActions({
         disabled={isSaving || isDrafting}
         onClick={onReject}
         aria-keyshortcuts="X"
-        className={`flex items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_FOCUS}`}
+        className={`flex items-center gap-2 rounded-md border border-control bg-surface px-4 py-2 text-sm font-medium text-fg-soft hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_FOCUS}`}
       >
         Reject
-        <Kbd decorative className="border-slate-300 bg-slate-50 text-slate-600">
+        <Kbd decorative className="border-control bg-canvas text-fg-muted">
           x
         </Kbd>
       </button>
 
-      <p className="text-sm text-slate-500">{describeApproval(replyIsEmpty, isDrafting)}</p>
+      <p className="text-sm text-fg-muted">{describeApproval(replyIsEmpty, isDrafting)}</p>
 
       <div className="flex-1" />
 
@@ -91,7 +90,7 @@ export default function ReviewActions({
         <button
           type="button"
           onClick={onDiscardEdits}
-          className={`rounded text-sm font-medium text-slate-700 underline hover:text-slate-900 ${BUTTON_FOCUS}`}
+          className={`rounded text-sm font-medium text-fg-soft underline hover:text-fg ${BUTTON_FOCUS}`}
         >
           Discard my edits
         </button>

@@ -34,10 +34,10 @@ export function KeyboardHelpButton() {
       onClick={() => {
         setHelpOpen(true);
       }}
-      className="flex items-center gap-2 rounded border border-slate-300 bg-white px-2.5 py-1 text-sm text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+      className="flex items-center gap-2 rounded border border-control bg-surface px-2.5 py-1 text-sm text-fg-soft hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       Shortcuts
-      <Kbd decorative className="border-slate-300 bg-slate-50 text-slate-600">
+      <Kbd decorative className="border-control bg-canvas text-fg-muted">
         ?
       </Kbd>
     </button>
@@ -95,7 +95,7 @@ export default function KeyboardHelp() {
           event.currentTarget.close();
         }
       }}
-      className="m-auto w-[28rem] max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
+      className="m-auto w-[28rem] max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface p-0 text-fg shadow-xl backdrop:bg-black/50"
     >
       <div className="p-6">
         <h2 id={titleId} className="text-lg font-semibold">
@@ -105,17 +105,15 @@ export default function KeyboardHelp() {
         <div className="mt-4 space-y-5">
           {GROUPS.map((group) => (
             <section key={group.title}>
-              <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              <h3 className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
                 {group.title}
               </h3>
               <dl className="mt-2 space-y-2">
                 {group.items.map((shortcut) => (
                   <div key={shortcut.action} className="flex items-center justify-between gap-4">
-                    <dt className="text-sm text-slate-700">{shortcut.description}</dt>
+                    <dt className="text-sm text-fg-soft">{shortcut.description}</dt>
                     <dd>
-                      <Kbd className="border-slate-300 bg-slate-50 text-slate-700">
-                        {shortcut.key}
-                      </Kbd>
+                      <Kbd className="border-control bg-canvas text-fg-soft">{shortcut.key}</Kbd>
                     </dd>
                   </div>
                 ))}
@@ -124,7 +122,7 @@ export default function KeyboardHelp() {
           ))}
         </div>
 
-        <p className="mt-5 text-xs text-slate-500">
+        <p className="mt-5 text-xs text-fg-muted">
           Shortcuts pause while you type in a box. Press Esc to leave the search box and use them
           again.
         </p>
@@ -135,7 +133,7 @@ export default function KeyboardHelp() {
             onClick={() => {
               setHelpOpen(false);
             }}
-            className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+            className="rounded-md border border-control bg-surface px-4 py-2 text-sm font-medium text-fg-soft hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Close
           </button>

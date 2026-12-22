@@ -1,3 +1,4 @@
+import { focusQueue } from '../lib/focusTargets';
 import { pickNeighbourIssueNumber, type Direction } from '../lib/queueNavigation';
 import { SEARCH_INPUT_ID } from '../lib/shortcuts';
 import { useUiStore } from '../store/uiStore';
@@ -22,6 +23,10 @@ export function useQueueShortcuts(): void {
     if (target !== null) {
       selectIssue(target);
     }
+    // Put the keyboard focus on the queue. If it stayed on, say, a filter chip,
+    // a screen reader would say nothing about the newly opened issue; focus
+    // inside the list makes it read the active row aloud.
+    focusQueue();
   }
 
   function focusSearch(): void {

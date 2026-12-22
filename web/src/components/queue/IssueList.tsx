@@ -1,6 +1,8 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef, type KeyboardEvent } from 'react';
 import type { Issue } from '../../domain/issue';
+import { optionDomId, QUEUE_LISTBOX_ID } from '../../lib/focusTargets';
+import { pickIssueNumberForListboxKey, toListboxKey } from '../../lib/queueNavigation';
 import IssueRow from './IssueRow';
 
 // Every row has the same height. That lets the virtualizer compute the position
@@ -18,12 +20,23 @@ type IssueListProps = {
 };
 
 /*
- * A virtualized list.
+ * The queue: a virtualized, single-select LISTBOX.
  *
- * Rendering 250 rows is fine, but rendering 25,000 would make the page crawl.
- * Virtualization draws only the rows currently visible (plus a few extra above
- * and below) and positions them as if the full list existed. The scrollbar
- * stays accurate because the container is as tall as the full list would be.
+ * A listbox is the standard widget for "pick one item from a list". It works like
+ * this for the keyboard and for screen readers:
+ *   - the whole list is ONE Tab stop (it has tabindex="0"; the rows have none),
+ *     so Tab no longer walks through every visible row;
+ *   - arrow keys, Home, End, PageUp and PageDown move through the rows;
+ *   - the focus stays on the listbox itself. It names the active row with
+ *     `aria-activedescendant`, and the screen reader reads that row aloud.
+ *
+ * Here "selected" and "active" are the same thing: moving to a row opens that
+ * issue (selection follows focus), like an email client's message list.
+ *
+ * Rendering 250 rows is fine, but 25,000 would make the page crawl. Virtualization
+ * draws only the rows currently visible (plus a few extra above and below) and
+ * positions them as if the full list existed. The scrollbar stays accurate
+ * because the inner box is as tall as the full list would be.
  */
 export default function IssueList({
   issues,
@@ -71,26 +84,65 @@ export default function IssueList({
     scrollToSelected();
   }, [selectedIssueNumber]);
 
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
+    // Leave Ctrl, Cmd, Alt and Shift combinations to the browser.
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+      return;
+    }
+
+    const key = toListboxKey(event.key);
+    if (key === null) {
+      return;
+    }
+
+    // These keys would also scroll the list by themselves. We move the selection
+    // and scroll to it ourselves (above), so the default must not run as well.
+    event.preventDefault();
+
+    // PageDown moves about one screen, minus one row so the reader keeps context.
+    const visibleRowCount = Math.floor(event.currentTarget.clientHeight / ROW_HEIGHT_PX);
+    const pageSize = Math.max(1, visibleRowCount - 1);
+
+    const target = pickIssueNumberForListboxKey(issues, selectedIssueNumber, key, pageSize);
+    if (target !== null) {
+      onSelect(target);
+    }
+  }
+
+  const virtualRows = virtualizer.getVirtualItems();
+
+  // aria-activedescendant must point at an element that exists. A row far outside
+  // the part that is drawn does not, so it is only set when the row is on screen.
+  const selectedIndex = issues.findIndex((issue) => issue.number === selectedIssueNumber);
+  const isSelectedRowRendered = virtualRows.some((row) => row.index === selectedIndex);
+  const activeDescendantId =
+    selectedIssueNumber !== null && isSelectedRowRendered
+      ? optionDomId(selectedIssueNumber)
+      : undefined;
+
   return (
-    <div ref={scrollElementRef} className="min-h-0 flex-1 overflow-y-auto">
-      <ul
-        aria-label="Issues"
-        className="relative w-full"
-        style={{ height: virtualizer.getTotalSize() }}
-      >
-        {virtualizer.getVirtualItems().map((virtualRow) => {
+    <div
+      ref={scrollElementRef}
+      id={QUEUE_LISTBOX_ID}
+      role="listbox"
+      aria-label="Issues"
+      aria-activedescendant={activeDescendantId}
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+      className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+    >
+      <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+        {virtualRows.map((virtualRow) => {
           const issue = issues[virtualRow.index];
           if (issue === undefined) {
             return null;
           }
 
+          // This wrapper only positions the row. It has no role of its own, so
+          // the option inside it counts as a direct part of the listbox.
           return (
-            // aria-posinset and aria-setsize tell screen readers "item 57 of
-            // 196", even though most items are not in the page at that moment.
-            <li
+            <div
               key={issue.number}
-              aria-posinset={virtualRow.index + 1}
-              aria-setsize={issues.length}
               className="absolute top-0 left-0 w-full"
               style={{
                 height: virtualRow.size,
@@ -101,12 +153,14 @@ export default function IssueList({
                 issue={issue}
                 isSelected={issue.number === selectedIssueNumber}
                 now={now}
+                position={virtualRow.index + 1}
+                listSize={issues.length}
                 onSelect={onSelect}
               />
-            </li>
+            </div>
           );
         })}
-      </ul>
+      </div>
     </div>
   );
 }

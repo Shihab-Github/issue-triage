@@ -28,7 +28,7 @@ export default function FilterBar({ statusCounts, visibleCount, totalCount }: Fi
   const clearFilters = useUiStore((state) => state.clearFilters);
 
   return (
-    <div className="space-y-3 border-b border-slate-200 bg-white p-4">
+    <div className="space-y-3 border-b border-line bg-surface p-4">
       <div>
         <label htmlFor={SEARCH_INPUT_ID} className="sr-only">
           Search issues
@@ -52,7 +52,7 @@ export default function FilterBar({ statusCounts, visibleCount, totalCount }: Fi
             }
           }}
           placeholder="Search title, text, author or #number"
-          className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-sky-600"
+          className="w-full rounded border border-control px-3 py-1.5 text-sm placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-accent"
         />
       </div>
 
@@ -67,10 +67,10 @@ export default function FilterBar({ statusCounts, visibleCount, totalCount }: Fi
               onClick={() => {
                 updateFilters({ status: option.value });
               }}
-              className={`rounded-full border px-3 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
+              className={`rounded-full border px-3 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                 isActive
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                  ? 'border-inverse bg-inverse text-on-inverse'
+                  : 'border-control bg-surface text-fg-soft hover:bg-sunken'
               }`}
             >
               {option.text} {statusCounts[option.value]}
@@ -90,7 +90,7 @@ export default function FilterBar({ statusCounts, visibleCount, totalCount }: Fi
             onChange={(event) => {
               updateFilters({ label: toLabelFilter(event.target.value) });
             }}
-            className="rounded border border-slate-300 bg-white px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-sky-600"
+            className="rounded border border-control bg-surface px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-accent"
           >
             <option value="all">All labels</option>
             {LABELS.map((label) => (
@@ -101,7 +101,7 @@ export default function FilterBar({ statusCounts, visibleCount, totalCount }: Fi
           </select>
         </div>
 
-        <label className="flex items-center gap-2 text-sm text-slate-700">
+        <label className="flex items-center gap-2 text-sm text-fg-soft">
           <input
             type="checkbox"
             checked={filters.lowConfidenceOnly}
@@ -113,7 +113,7 @@ export default function FilterBar({ statusCounts, visibleCount, totalCount }: Fi
         </label>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-slate-500">
+      <div className="flex items-center justify-between text-xs text-fg-muted">
         {/* role="status" announces changes politely to screen readers. */}
         <p role="status">
           Showing {visibleCount} of {totalCount} issues
@@ -122,7 +122,7 @@ export default function FilterBar({ statusCounts, visibleCount, totalCount }: Fi
           <button
             type="button"
             onClick={clearFilters}
-            className="font-medium text-sky-700 underline hover:text-sky-900"
+            className="font-medium text-link underline hover:text-link-hover"
           >
             Clear filters
           </button>

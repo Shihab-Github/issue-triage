@@ -16,15 +16,15 @@ export default function IssueHeader({ issue }: { issue: Issue }) {
 
   return (
     <header>
-      <div className="flex items-center gap-2 text-sm text-slate-500">
+      <div className="flex items-center gap-2 text-sm text-fg-muted">
         <span>#{issue.number}</span>
         <StatusBadge status={issue.status} />
       </div>
-      <h2 className="mt-1 text-xl font-semibold text-slate-900">{issue.title}</h2>
-      <p className="mt-1 text-sm text-slate-500">
+      <h2 className="mt-1 text-xl font-semibold text-fg">{issue.title}</h2>
+      <p className="mt-1 text-sm text-fg-muted">
         Opened by {issue.author} {formatRelativeTime(issue.createdAt, now)}
       </p>
-      <p className="mt-4 text-sm whitespace-pre-wrap text-slate-800">{issue.body}</p>
+      <p className="mt-4 text-sm whitespace-pre-wrap text-fg">{issue.body}</p>
     </header>
   );
 }

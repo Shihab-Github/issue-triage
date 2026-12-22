@@ -23,6 +23,9 @@ GitHub until a person has looked at it, corrected it if needed, and approved it.
   and is rolled back with a clear message if the server refuses.
 - **Work from the keyboard**: move through the queue, decide, and search without
   touching the mouse. Press `?` in the app to see the shortcuts.
+- **Accessible and themeable**: the queue is a proper listbox for screen readers, focus is
+  never lost after a decision, decisions are announced, and there is a light, dark or
+  follow-the-system theme.
 
 ## Quick start
 
@@ -55,6 +58,9 @@ same way. A page reload resets everything.
 | Open an issue and press `a`, or `x`               | Approve or reject, with the same instant update as the buttons                      |
 | Hold down `a`                                     | Exactly one issue is approved, not a whole page of them                             |
 | Press `?`                                         | A dialog lists every shortcut; `Esc` closes it                                      |
+| Press `Tab` once on a fresh page                  | A "Skip to issue queue" link appears; `Enter` puts the focus in the list            |
+| Click **Approve**, then press `ArrowDown`         | Focus stayed in the list, so the keys keep working; the decision is announced       |
+| Change **Theme** in the header                    | Light, dark or System; the choice survives a reload and System follows the OS live  |
 
 ## Tech stack
 
@@ -192,6 +198,40 @@ Rules that keep the shortcuts safe:
 - **The selected row stays on screen.** After a change of selection, the virtualized list scrolls
   just far enough to show it.
 
+### Accessibility
+
+The queue is one **ARIA listbox** instead of hundreds of buttons.
+
+- **One Tab stop.** The list takes focus; `ArrowUp`, `ArrowDown`, `Home`, `End`, `PageUp` and
+  `PageDown` move the selection (no wrap-around). Rows are never focused: the listbox points at
+  the selected row with `aria-activedescendant`, which is what makes it work with a virtualized
+  list whose rows come and go. Tab stops on the page dropped from 31 to 12.
+- **State is exposed.** Rows are `role="option"` with `aria-selected`, and `aria-posinset` and
+  `aria-setsize` give the position in the whole list, not just the rows currently drawn.
+- **Focus is never dropped.** When the focused element disappears (the issue was decided and left
+  the queue) browsers move focus to `<body>`. Deciding an issue now moves focus back to the list, and
+  if nothing is left it goes to the "no issues match" message.
+- **Decisions are announced** through a polite live region ("Approved #350."). Each message is a
+  new element so that the same text twice is announced twice.
+- **Skip links** let keyboard users jump to the queue or the detail pane.
+- **Motion** respects `prefers-reduced-motion` (`motion-reduce:`).
+- **Checked with axe-core** in light and dark: 0 violations in the initial state, with an issue
+  open, with the help dialog open and with a failure banner showing. Automated tools missed the
+  lost focus, the tab stops and the missing selected state, which a manual keyboard pass found.
+
+### Themes
+
+- **Colours are tokens.** Components say `text-fg`, `bg-surface`, `border-line`, `bg-danger-soft`;
+  `index.css` defines each meaning once for light (`:root`) and once for dark (`.dark`). Adding a
+  theme means one more block, with no component changes.
+- **Choice versus result.** The user chooses System, Light or Dark; System resolves to light or
+  dark from the OS, live (`matchMedia` change event). The choice is stored in `localStorage`,
+  validated on read because storage is untrusted, and survives storage being blocked.
+- **No white flash.** A tiny inline script in `index.html` sets the `dark` class before the first
+  paint. A test checks that it gives the same answer as the TypeScript rule.
+- **Contrast is measured.** Muted text is at least 4.5:1, and the borders of inputs at least 3:1,
+  in both themes.
+
 ### Streaming draft replies
 
 The reply does not arrive as one response but as a stream of small events
@@ -267,13 +307,13 @@ web/
     api/         The API client, streaming reader, error types, query client,
                  query hooks and the review mutation
     components/  Header pieces (pending count, saving indicator, failure banner,
-                 shortcut help) and the three folders below
+                 shortcut help, theme select, skip links, announcer) and the folders below
       queue/     The issue list: filter bar, virtualized list, rows
       detail/    The review pane: header, label picker, duplicates, reply editor, actions
       ui/        Small shared pieces (badges)
     domain/      Data shapes (Zod schemas) and business rules
-    hooks/       Custom hooks: the draft stream, review actions and keyboard shortcuts
-    lib/         Pure helper functions: filtering, edits, cache updates, shortcuts, dates
+    hooks/       Custom hooks: the draft stream, review actions, keyboard shortcuts and the theme
+    lib/         Pure helper functions: filtering, edits, cache updates, shortcuts, focus targets, theme, dates
     mocks/       The mock backend
     store/       Zustand stores
   .env.example   Documented configuration
@@ -314,7 +354,7 @@ GitHub Actions runs install, lint, format check and build on every change under 
 | 6   | Streaming draft replies       | Done        |
 | 7   | Approve and reject            | Done        |
 | 8   | Keyboard workflow             | Done        |
-| 9   | Accessibility and dark mode   | Not started |
+| 9   | Accessibility and dark mode   | Done        |
 | 10  | Polish and demo               | Not started |
 
 Next up: a full accessibility pass (the queue as a proper listbox, a screen-reader review) and
@@ -331,3 +371,8 @@ a dark theme, then screenshots and a hosted demo.
   successful one does not).
 - The repository has no automated test suite yet. Behaviour has been checked with scripts
   and in a real browser (Chrome), not in Safari or Firefox.
+- Accessibility was checked with axe-core and the keyboard, not with a real screen reader
+  (NVDA, VoiceOver). Forced-colours mode is untested.
+- The layout is two fixed panes: it is not responsive, and does not reflow at narrow widths
+  or 400% zoom.
+- The theme choice is not synced between open tabs.

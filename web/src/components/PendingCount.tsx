@@ -12,8 +12,8 @@ export default function PendingCount() {
   const pendingCount = data.filter((issue) => issue.status === 'pending').length;
 
   return (
-    <p className="text-sm text-slate-600">
-      <strong className="font-semibold text-slate-900">{pendingCount}</strong> pending review
+    <p className="text-sm text-fg-muted">
+      <strong className="font-semibold text-fg">{pendingCount}</strong> pending review
     </p>
   );
 }

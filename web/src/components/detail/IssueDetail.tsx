@@ -34,7 +34,7 @@ export default function IssueDetail() {
   if (selectedIssueNumber === null) {
     return (
       <div className={SCROLL_AREA}>
-        <p className="text-sm text-slate-500">Select an issue from the queue to review it.</p>
+        <p className="text-sm text-fg-muted">Select an issue from the queue to review it.</p>
       </div>
     );
   }
@@ -42,7 +42,7 @@ export default function IssueDetail() {
   if (issue === undefined) {
     return (
       <div className={SCROLL_AREA}>
-        <p role="status" className="text-sm text-slate-500">
+        <p role="status" className="text-sm text-fg-muted">
           {isSuccess ? `Issue #${selectedIssueNumber} was not found.` : 'Loading issue…'}
         </p>
       </div>

@@ -19,7 +19,7 @@ type ReplyEditorProps = {
 };
 
 const BUTTON_FOCUS =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600';
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
 /*
  * The reply that will be posted on GitHub if the reviewer approves.
@@ -95,7 +95,7 @@ export default function ReplyEditor({
             <button
               type="button"
               onClick={onStop}
-              className={`rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 ${BUTTON_FOCUS}`}
+              className={`rounded-md border border-control bg-surface px-3 py-1.5 text-sm font-medium text-fg-soft hover:bg-hover ${BUTTON_FOCUS}`}
             >
               Stop
             </button>
@@ -108,7 +108,7 @@ export default function ReplyEditor({
               {generateLabel}
             </button>
           )}
-          <p role="status" className="text-sm text-slate-600">
+          <p role="status" className="text-sm text-fg-muted">
             {statusText}
           </p>
         </div>
@@ -117,7 +117,7 @@ export default function ReplyEditor({
       {/* role="alert" interrupts a screen reader right away, which is right for
           a failure the reviewer must notice. */}
       {draftState.status === 'error' && (
-        <p role="alert" className="mb-2 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-900">
+        <p role="alert" className="mb-2 rounded-md bg-danger-bg px-3 py-2 text-sm text-danger-fg">
           Could not write the draft: {draftState.message} Your previous text was kept.
         </p>
       )}
@@ -136,11 +136,11 @@ export default function ReplyEditor({
           onChange(event.target.value);
         }}
         rows={10}
-        className="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-600 read-only:bg-slate-50 read-only:text-slate-700"
+        className="block w-full rounded-md border border-control bg-surface px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent read-only:bg-canvas read-only:text-fg-soft"
       />
 
       <div className="mt-2 flex items-start justify-between gap-4">
-        <p id={helpId} className="text-sm text-slate-500">
+        <p id={helpId} className="text-sm text-fg-muted">
           {helpText}
         </p>
 
@@ -148,7 +148,7 @@ export default function ReplyEditor({
           <button
             type="button"
             onClick={onRestore}
-            className={`shrink-0 rounded text-sm font-medium text-sky-700 underline hover:text-sky-900 ${BUTTON_FOCUS}`}
+            className={`shrink-0 rounded text-sm font-medium text-link underline hover:text-link-hover ${BUTTON_FOCUS}`}
           >
             {aiDraft === null ? 'Clear reply' : 'Restore AI draft'}
           </button>

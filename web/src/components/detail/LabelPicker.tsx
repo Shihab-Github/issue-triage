@@ -47,7 +47,7 @@ export default function LabelPicker({
           return (
             <label
               key={label}
-              className="relative flex min-w-32 cursor-pointer flex-col gap-1 rounded-md border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50 has-checked:border-sky-600 has-checked:bg-sky-50 has-checked:ring-1 has-checked:ring-sky-600 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-sky-600 has-disabled:cursor-not-allowed has-disabled:opacity-60"
+              className="relative flex min-w-32 cursor-pointer flex-col gap-1 rounded-md border border-control bg-surface px-3 py-2 hover:bg-hover has-checked:border-accent has-checked:bg-accent-soft has-checked:ring-1 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent has-disabled:cursor-not-allowed has-disabled:opacity-60"
             >
               <input
                 type="radio"
@@ -61,12 +61,12 @@ export default function LabelPicker({
               />
               <span className="flex items-center gap-2">
                 {/* A text check mark, so "chosen" is not shown by colour alone. */}
-                <span aria-hidden="true" className="w-3 text-sm font-bold text-sky-700">
+                <span aria-hidden="true" className="w-3 text-sm font-bold text-link">
                   {isChosen ? '✓' : ''}
                 </span>
                 <LabelBadge label={label} />
               </span>
-              <span className="min-h-4 pl-5 text-xs text-slate-500">
+              <span className="min-h-4 pl-5 text-xs text-fg-muted">
                 {isAiPick ? 'AI suggestion' : ''}
               </span>
             </label>

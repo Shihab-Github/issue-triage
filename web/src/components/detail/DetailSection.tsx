@@ -20,10 +20,10 @@ export default function DetailSection({ title, description, children }: DetailSe
 
   return (
     <section aria-labelledby={headingId}>
-      <h3 id={headingId} className="text-sm font-semibold text-slate-900">
+      <h3 id={headingId} className="text-sm font-semibold text-fg">
         {title}
       </h3>
-      {description !== undefined && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
+      {description !== undefined && <p className="mt-0.5 text-sm text-fg-muted">{description}</p>}
       <div className="mt-3">{children}</div>
     </section>
   );

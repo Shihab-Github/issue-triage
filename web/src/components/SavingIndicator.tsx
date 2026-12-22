@@ -23,7 +23,7 @@ export default function SavingIndicator() {
   }
 
   return (
-    <p role="status" className="min-w-36 text-sm text-slate-500">
+    <p role="status" className="min-w-36 text-sm text-fg-muted">
       {text}
     </p>
   );

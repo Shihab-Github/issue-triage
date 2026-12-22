@@ -1,5 +1,150 @@
 @import 'tailwindcss';
 
+/*
+ * DESIGN TOKENS
+ *
+ * Components never say "slate-900" or "rose-100". They say what a colour MEANS:
+ * `text-fg` (normal text), `bg-surface` (a panel), `border-line` (a divider),
+ * `bg-danger-soft` (the background of an error tag). Each meaning is defined
+ * once for light and once for dark, below, and that is the whole theme.
+ *
+ * HOW IT WORKS
+ *   1. `:root` (light) and `.dark` (dark) define plain CSS variables such as
+ *      --fg, using Tailwind's palette variables as the values.
+ *   2. `@theme inline` makes Tailwind create utilities (`text-fg`, `bg-surface`)
+ *      that read those variables. `inline` matters: without it Tailwind would
+ *      copy the light value into the utility and `.dark` could not change it.
+ *   3. <html> gets or loses the class "dark" (see lib/theme.ts); every colour
+ *      on the page follows.
+ *
+ * CONTRAST. Text needs 4.5:1 against its background (WCAG AA); the borders of
+ * form controls need 3:1. `--control` exists for that: ordinary dividers
+ * (--line) are decoration and may be faint, but the edge of a text box is how
+ * you find the box.
+ */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-hover: var(--hover);
+  --color-sunken: var(--sunken);
+  --color-sunken-strong: var(--sunken-strong);
+
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-control: var(--control);
+
+  --color-fg: var(--fg);
+  --color-fg-soft: var(--fg-soft);
+  --color-fg-muted: var(--fg-muted);
+  --color-inverse: var(--inverse);
+  --color-on-inverse: var(--on-inverse);
+
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-link: var(--link);
+  --color-link-hover: var(--link-hover);
+
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-line: var(--danger-line);
+  --color-danger-fg: var(--danger-fg);
+  --color-danger-fg-hover: var(--danger-fg-hover);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-fg: var(--warning-fg);
+  --color-success-soft: var(--success-soft);
+  --color-success-fg: var(--success-fg);
+  --color-info-soft: var(--info-soft);
+  --color-info-fg: var(--info-fg);
+  --color-feature-soft: var(--feature-soft);
+  --color-feature-fg: var(--feature-fg);
+}
+
+:root {
+  /* Makes the browser draw ITS parts (scrollbars, checkboxes, the drop-down of
+     a <select>, the default page colour) in the light style. */
+  color-scheme: light;
+
+  --canvas: var(--color-slate-50);
+  --surface: var(--color-white);
+  --hover: var(--color-slate-50);
+  --sunken: var(--color-slate-100);
+  --sunken-strong: var(--color-slate-200);
+
+  --line: var(--color-slate-200);
+  --line-strong: var(--color-slate-300);
+  --control: var(--color-slate-500);
+
+  --fg: var(--color-slate-900);
+  --fg-soft: var(--color-slate-700);
+  --fg-muted: var(--color-slate-600);
+  --inverse: var(--color-slate-900);
+  --on-inverse: var(--color-white);
+
+  --accent: var(--color-sky-600);
+  --accent-soft: var(--color-sky-50);
+  --link: var(--color-sky-700);
+  --link-hover: var(--color-sky-900);
+
+  --danger: var(--color-rose-700);
+  --danger-bg: var(--color-rose-50);
+  --danger-soft: var(--color-rose-100);
+  --danger-line: var(--color-rose-200);
+  --danger-fg: var(--color-rose-900);
+  --danger-fg-hover: var(--color-rose-950);
+  --warning-bg: var(--color-amber-50);
+  --warning-soft: var(--color-amber-100);
+  --warning-fg: var(--color-amber-900);
+  --success-soft: var(--color-emerald-100);
+  --success-fg: var(--color-emerald-800);
+  --info-soft: var(--color-sky-100);
+  --info-fg: var(--color-sky-800);
+  --feature-soft: var(--color-violet-100);
+  --feature-fg: var(--color-violet-800);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --canvas: var(--color-slate-950);
+  --surface: var(--color-slate-900);
+  --hover: var(--color-slate-800);
+  --sunken: var(--color-slate-800);
+  --sunken-strong: var(--color-slate-700);
+
+  --line: var(--color-slate-800);
+  --line-strong: var(--color-slate-700);
+  --control: var(--color-slate-500);
+
+  --fg: var(--color-slate-100);
+  --fg-soft: var(--color-slate-300);
+  --fg-muted: var(--color-slate-400);
+  --inverse: var(--color-slate-100);
+  --on-inverse: var(--color-slate-900);
+
+  --accent: var(--color-sky-400);
+  --accent-soft: var(--color-sky-950);
+  --link: var(--color-sky-300);
+  --link-hover: var(--color-sky-200);
+
+  --danger: var(--color-rose-400);
+  --danger-bg: var(--color-rose-950);
+  --danger-soft: var(--color-rose-900);
+  --danger-line: var(--color-rose-800);
+  --danger-fg: var(--color-rose-200);
+  --danger-fg-hover: var(--color-rose-50);
+  --warning-bg: var(--color-amber-950);
+  --warning-soft: var(--color-amber-900);
+  --warning-fg: var(--color-amber-200);
+  --success-soft: var(--color-emerald-900);
+  --success-fg: var(--color-emerald-200);
+  --info-soft: var(--color-sky-900);
+  --info-fg: var(--color-sky-200);
+  --feature-soft: var(--color-violet-900);
+  --feature-fg: var(--color-violet-200);
+}
+
 html,
 body,
 #root {
