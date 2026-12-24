@@ -7,9 +7,26 @@ first reply. This dashboard is the human checkpoint in front of it. The principl
 simple: **the AI proposes, a maintainer decides.** Nothing the model produces reaches
 GitHub until a person has looked at it, corrected it if needed, and approved it.
 
-> **Status:** work in progress, built milestone by milestone (see the
-> [roadmap](#roadmap)). The Go backend does not exist yet, so the dashboard runs
-> against a mock that follows the real API contract.
+> **Status:** the dashboard is feature-complete (see the [roadmap](#roadmap)). The Go
+> backend is not ready yet, so the dashboard runs against a mock that follows the real
+> API contract.
+
+**Live demo:** <https://shihab-github.github.io/issue-triage/> (once GitHub Pages is
+switched on, see [Deploying the demo](#deploying-the-demo)). It runs entirely in your
+browser: a mock backend answers the requests, and a page reload resets everything.
+
+![The review pane in light mode](../docs/screenshots/review-light.png)
+
+<details>
+<summary>More screenshots</summary>
+
+| Dark theme                                                      | A draft reply streaming in                                                                  |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| ![Review pane, dark theme](../docs/screenshots/review-dark.png) | ![A draft being written, with Stop available](../docs/screenshots/draft-streaming-dark.png) |
+| **A decision the server refused: rolled back, with Try again**  | **The keyboard shortcuts**                                                                  |
+| ![Rollback banner](../docs/screenshots/rollback-light.png)      | ![Shortcuts dialog](../docs/screenshots/shortcuts-light.png)                                |
+
+</details>
 
 ## What it does
 
@@ -78,24 +95,54 @@ same way. A page reload resets everything.
 
 ## How it fits together
 
-```
- React components
-      │   read state, call actions
-      ▼
- hooks ─────────────► Zustand stores        (filters, selection, edits, failures)
-      │
-      ▼
- TanStack Query ────► cache of issues       (the one copy of server data)
-      │
-      ▼
- api/client.ts ─────► Zod schemas           (nothing unchecked gets past here)
-      │
-      ▼
- fetch ──► Service Worker (MSW mock)   or   the Go backend, later
+```mermaid
+flowchart TD
+    UI["React components"] -->|"read state, call actions"| H["Hooks"]
+    H --> Z["Zustand stores<br/>filters, selection, edits, failures, theme"]
+    H --> Q["TanStack Query<br/>the one copy of server data"]
+    Q --> C["api/client.ts"]
+    C -->|"every response is parsed"| S["Zod schemas<br/>the trust boundary"]
+    C --> F["fetch"]
+    F -->|"demo and development"| M["Mock backend in a Service Worker (MSW)"]
+    F -->|"later"| G["Go backend"]
 ```
 
-Components never call `fetch` and never see unvalidated data. Business rules live in
-plain functions (`lib/`, `domain/`) that do not depend on React.
+What happens when you press **Approve**, the interesting path through the app:
+
+```mermaid
+sequenceDiagram
+    actor R as Reviewer
+    participant UI as Detail pane
+    participant Q as Query cache
+    participant API as Server (mock)
+    R->>UI: presses a
+    UI->>Q: remove the issue from the queue now (optimistic)
+    UI->>UI: select the next issue, move focus, announce "Approved #N."
+    UI->>API: PUT /issues/N/review
+    alt server accepts
+        API-->>Q: confirmed, refetch quietly
+    else server refuses
+        API-->>Q: error
+        Q->>Q: put back only that issue
+        Q->>UI: failure banner with Try again
+    end
+```
+
+## Key decisions
+
+The choices a reviewer of this codebase is most likely to ask about, and what each one cost.
+
+| Decision                                                                     | Why                                                                                                               | What it costs                                                    |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Zod schemas are the single source of truth; TypeScript types are derived     | The compiler cannot see the network. A parsed response is the only way a type is actually true                    | A little runtime work on every response                          |
+| Server data lives in TanStack Query only; Zustand holds UI state             | One copy of server data cannot drift out of sync with itself                                                      | Two libraries to learn instead of one                            |
+| Optimistic approve and reject, rolled back per issue                         | A reviewer clearing a backlog cannot wait on a round trip for every decision                                      | Rollback and failure UI have to be right                         |
+| Streaming draft replies over `fetch` and `ReadableStream`, not `EventSource` | `EventSource` cannot send a POST body or custom headers                                                           | A small hand-written SSE parser, with tests of its edge cases    |
+| A virtualized list, as an ARIA listbox with `aria-activedescendant`          | 250 issues now and thousands later; one Tab stop, and rows can be created and destroyed freely                    | Keyboard handling is written by hand, not inherited from buttons |
+| Single-key shortcuts that call the same functions as the buttons             | The keyboard cannot skip a guard (such as stopping a running draft)                                               | Needs care around typing targets and held keys                   |
+| Design tokens for every colour                                               | A theme is one block of variables, with no component changes                                                      | A small vocabulary of colour names to learn                      |
+| A mock backend that follows `docs/API.md`, with seeded data                  | The frontend could be built and demonstrated before the backend existed. The same issue always fails the same way | The mock must be kept in step with the contract                  |
+| No unit-test suite yet                                                       | Time went to the interaction design. Behaviour was checked with scripts and in a real browser                     | Regressions are caught by hand until tests are added (see below) |
 
 ## Design notes
 
@@ -342,23 +389,45 @@ Copy `.env.example` to `.env.local` to override a value. To use a real backend, 
 
 GitHub Actions runs install, lint, format check and build on every change under `web/`.
 
+## Deploying the demo
+
+The demo is a static site: the production build with the mock backend switched on
+(`VITE_USE_MOCKS=true`). Nothing runs on a server.
+
+Two settings make that work on a GitHub Pages project site, which is served from
+`/<repository-name>/` and not from the root of a domain:
+
+- `VITE_BASE_PATH=/issue-triage/` tells the build where the site lives, so script, style
+  and image links start with that path.
+- The mock's service-worker script is requested from the same base path (see
+  `src/mocks/enable.ts`). A service worker only controls pages inside its own folder.
+
+To build the same thing locally:
+
+```
+VITE_USE_MOCKS=true VITE_BASE_PATH=/issue-triage/ npm run build
+```
+
+A workflow template, `docs/deploy-demo.yml`, builds and publishes it on every change under
+`web/`. To switch it on, move it into `.github/workflows/` and, in the repository settings
+under **Pages**, set the source to **GitHub Actions**.
+
 ## Roadmap
 
-| #   | Milestone                     | Status      |
-| --- | ----------------------------- | ----------- |
-| 1   | Scaffold and CI               | Done        |
-| 2   | Domain types and API contract | Done        |
-| 3   | Mock backend                  | Done        |
-| 4   | Issue queue                   | Done        |
-| 5   | Detail pane                   | Done        |
-| 6   | Streaming draft replies       | Done        |
-| 7   | Approve and reject            | Done        |
-| 8   | Keyboard workflow             | Done        |
-| 9   | Accessibility and dark mode   | Done        |
-| 10  | Polish and demo               | Not started |
+| #   | Milestone                     | Status |
+| --- | ----------------------------- | ------ |
+| 1   | Scaffold and CI               | Done   |
+| 2   | Domain types and API contract | Done   |
+| 3   | Mock backend                  | Done   |
+| 4   | Issue queue                   | Done   |
+| 5   | Detail pane                   | Done   |
+| 6   | Streaming draft replies       | Done   |
+| 7   | Approve and reject            | Done   |
+| 8   | Keyboard workflow             | Done   |
+| 9   | Accessibility and dark mode   | Done   |
+| 10  | Polish and demo               | Done   |
 
-Next up: a full accessibility pass (the queue as a proper listbox, a screen-reader review) and
-a dark theme, then screenshots and a hosted demo.
+Next: connect the dashboard to the real Go backend, then add an automated test suite.
 
 ## Known limitations
 

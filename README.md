@@ -6,6 +6,10 @@ Status: early development. The Go backend can classify a single issue with Claud
 
 The guiding principle is simple: **the AI proposes, a maintainer decides.** Nothing the model produces reaches GitHub until a person has approved it.
 
+**Try the dashboard:** <https://shihab-github.github.io/issue-triage/> (runs in your browser against a mock backend; available once GitHub Pages is enabled for the repository).
+
+![The review dashboard](docs/screenshots/review-light.png)
+
 ## How it will work
 
 ```mermaid
