@@ -31,3 +31,8 @@ coverage/
 
 # Allow example env files, ignore real ones
 !.env.example
+
+# Evaluation data contains third-party issue text, so it stays local.
+# The labels without text are in docs/eval/labels.csv.
+data/
+results/
