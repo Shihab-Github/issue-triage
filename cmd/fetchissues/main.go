@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"net/http"
@@ -57,12 +58,30 @@ func run() error {
 	questionLabel := flag.String("question", "type: support", "repo label that means question")
 	perClass := flag.Int("per-class", 25, "number of issues to collect per class")
 	outPath := flag.String("out", "data/issues.jsonl", "output JSONL file")
+	onlyFlag := flag.String("only", "", "comma-separated classes to fetch (bug, feature, question); empty means all")
+	skipPath := flag.String("skip", "", "JSONL file whose issues must not be fetched again")
+	force := flag.Bool("force", false, "overwrite the output file if it already exists")
 	flag.Parse()
 
 	sources := []classSource{
 		{repoLabel: *bugLabel, label: triage.LabelBug},
 		{repoLabel: *featureLabel, label: triage.LabelFeature},
 		{repoLabel: *questionLabel, label: triage.LabelQuestion},
+	}
+
+	wanted, err := parseOnly(*onlyFlag)
+	if err != nil {
+		return err
+	}
+
+	skipNumbers, err := loadSkipNumbers(*skipPath)
+	if err != nil {
+		return err
+	}
+
+	err = checkOutputPath(*outPath, *force)
+	if err != nil {
+		return err
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -77,7 +96,11 @@ func run() error {
 	var all []dataset.Example
 
 	for _, source := range sources {
-		examples, err := fetchClass(ctx, httpClient, token, *repo, source, sources, *perClass)
+		if !wanted[source.label] {
+			continue
+		}
+
+		examples, err := fetchClass(ctx, httpClient, token, *repo, source, sources, skipNumbers, *perClass)
 		if err != nil {
 			return fmt.Errorf("fetch label %q: %w", source.repoLabel, err)
 		}
@@ -90,7 +113,7 @@ func run() error {
 		all = append(all, examples...)
 	}
 
-	err := os.MkdirAll(filepath.Dir(*outPath), 0o755)
+	err = os.MkdirAll(filepath.Dir(*outPath), 0o755)
 	if err != nil {
 		return fmt.Errorf("create output directory: %w", err)
 	}
@@ -104,6 +127,71 @@ func run() error {
 	return nil
 }
 
+// parseOnly turns the -only flag into a set of wanted classes.
+// An empty value means all three classes.
+func parseOnly(text string) (map[triage.Label]bool, error) {
+	wanted := map[triage.Label]bool{}
+
+	if strings.TrimSpace(text) == "" {
+		wanted[triage.LabelBug] = true
+		wanted[triage.LabelFeature] = true
+		wanted[triage.LabelQuestion] = true
+		return wanted, nil
+	}
+
+	for _, part := range strings.Split(text, ",") {
+		label := triage.Label(strings.ToLower(strings.TrimSpace(part)))
+
+		if !triage.IsValidLabel(label) {
+			return nil, fmt.Errorf("unknown class %q in -only (use bug, feature or question)", part)
+		}
+
+		wanted[label] = true
+	}
+
+	return wanted, nil
+}
+
+// loadSkipNumbers reads the issue numbers from the -skip file.
+// An empty path means nothing is skipped.
+func loadSkipNumbers(path string) (map[int]bool, error) {
+	skip := map[int]bool{}
+
+	if path == "" {
+		return skip, nil
+	}
+
+	examples, err := dataset.ReadJSONL(path)
+	if err != nil {
+		return nil, fmt.Errorf("load skip file: %w", err)
+	}
+
+	for _, example := range examples {
+		skip[example.Number] = true
+	}
+
+	fmt.Printf("skipping %d issues already listed in %s\n", len(skip), path)
+	return skip, nil
+}
+
+// checkOutputPath refuses to overwrite an existing file unless force is set,
+// so a rerun can never destroy labels you already reviewed.
+func checkOutputPath(path string, force bool) error {
+	_, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("check output file: %w", err)
+	}
+
+	if force {
+		return nil
+	}
+
+	return fmt.Errorf("%s already exists and may hold reviewed labels: choose another -out, or pass -force to overwrite it", path)
+}
+
 // fetchClass collects up to limit issues that carry source.repoLabel.
 func fetchClass(
 	ctx context.Context,
@@ -112,6 +200,7 @@ func fetchClass(
 	repo string,
 	source classSource,
 	allSources []classSource,
+	skipNumbers map[int]bool,
 	limit int,
 ) ([]dataset.Example, error) {
 	var examples []dataset.Example
@@ -129,6 +218,11 @@ func fetchClass(
 		for _, issue := range issues {
 			// The issues endpoint also returns pull requests. Skip them.
 			if issue.PullRequest != nil {
+				continue
+			}
+
+			// Skip issues we already have (for example ones that were reviewed).
+			if skipNumbers[issue.Number] {
 				continue
 			}
 
