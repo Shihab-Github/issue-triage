@@ -31,7 +31,7 @@ This diagram shows the planned design. The worker calls the model to label an is
 - **Bedrock client (`internal/bedrock`):** a small wrapper around the Amazon Bedrock Converse API that returns the model's text and token counts. The rest of the code does not depend on AWS details, so another model backend can be added later.
 - **Response handling (`internal/triage`):** the system prompt, a builder that wraps the issue text in `<issue>` tags, and a parser that checks the model's JSON before anything uses it.
 - **Evaluation harness (`cmd/fetchissues`, `cmd/review`, `cmd/split`, `cmd/eval`, `internal/eval`):** collects labeled issues from GitHub, lets a person verify the labels by hand, splits them into dev and test sets, runs the classifier and prints accuracy, per-class recall and precision, a confusion matrix, confidence buckets, mistakes and cost.
-- **Webhook receiver (`cmd/server`, `internal/webhook`):** an HTTP server that accepts GitHub `issues` webhooks. It verifies the HMAC-SHA256 signature over the raw request body before it reads anything else, limits the body size, answers quickly, and hands each newly opened issue to a receiver interface. It is covered by unit tests, including GitHub's documented signature example (see [Run the webhook server](#run-the-webhook-server)).
+- **Webhook receiver (`cmd/server`, `internal/webhook`):** an HTTP server that accepts GitHub `issues` webhooks. It verifies the HMAC-SHA256 signature over the raw request body before it reads anything else, limits the body size, answers quickly, and hands each newly opened issue to a receiver interface. Verified issues are stored in Postgres (`internal/store`), and a repeated delivery of the same event is stored only once. It is covered by unit tests, including GitHub's documented signature example (see [Run the webhook server](#run-the-webhook-server)).
 - **Review dashboard (`web/`):** a React and TypeScript dashboard with a queue, a detail pane, streamed draft replies and approve or reject, built against the API contract in `docs/API.md` and a mock backend.
 - **CI for the dashboard** with GitHub Actions.
 
@@ -152,7 +152,7 @@ Backend and infrastructure:
 - [x] Project setup, Bedrock access and a working single-issue classifier
 - [x] Evaluation harness: measure accuracy on human-labeled issues
 - [x] Webhook receiver with signature verification
-- [ ] Postgres storage with one row per GitHub delivery
+- [x] Postgres storage with one row per GitHub delivery
 - [ ] Duplicate detection with embeddings and pgvector
 - [ ] Queue and worker with timeouts, retries, a dead-letter queue and idempotency
 - [ ] Security pass: prompt-injection tests, least-privilege permissions and secrets handling
