@@ -2,7 +2,7 @@
 
 An LLM-powered service that triages GitHub issues: labels them, finds duplicates and drafts replies for a human to approve.
 
-Status: early development. The Go backend can classify a single issue with Claude on Amazon Bedrock, an evaluation harness measures how well it does (see [Evaluation](#evaluation)), and the review dashboard runs against a mock API. The webhook receiver, queue, database and deployment are still to come (see the [roadmap](#roadmap)).
+Status: early development. The Go backend can classify a single issue with Claude on Amazon Bedrock, an evaluation harness measures how well it does (see [Evaluation](#evaluation)), a webhook receiver accepts GitHub issue events after checking their signature, and the review dashboard runs against a mock API. The database storage, queue, duplicate detection and deployment are still in progress or to come (see the [roadmap](#roadmap)).
 
 The guiding principle is simple: **the AI proposes, a maintainer decides.** Nothing the model produces reaches GitHub until a person has approved it.
 
@@ -31,6 +31,7 @@ This diagram shows the planned design. The worker calls the model to label an is
 - **Bedrock client (`internal/bedrock`):** a small wrapper around the Amazon Bedrock Converse API that returns the model's text and token counts. The rest of the code does not depend on AWS details, so another model backend can be added later.
 - **Response handling (`internal/triage`):** the system prompt, a builder that wraps the issue text in `<issue>` tags, and a parser that checks the model's JSON before anything uses it.
 - **Evaluation harness (`cmd/fetchissues`, `cmd/review`, `cmd/split`, `cmd/eval`, `internal/eval`):** collects labeled issues from GitHub, lets a person verify the labels by hand, splits them into dev and test sets, runs the classifier and prints accuracy, per-class recall and precision, a confusion matrix, confidence buckets, mistakes and cost.
+- **Webhook receiver (`cmd/server`, `internal/webhook`):** an HTTP server that accepts GitHub `issues` webhooks. It verifies the HMAC-SHA256 signature over the raw request body before it reads anything else, limits the body size, answers quickly, and hands each newly opened issue to a receiver interface. It is covered by unit tests, including GitHub's documented signature example (see [Run the webhook server](#run-the-webhook-server)).
 - **Review dashboard (`web/`):** a React and TypeScript dashboard with a queue, a detail pane, streamed draft replies and approve or reject, built against the API contract in `docs/API.md` and a mock backend.
 - **CI for the dashboard** with GitHub Actions.
 
@@ -70,6 +71,32 @@ Optional flags: `-region` (default `eu-north-1`) and `-model` (default is the EU
 
 Never commit API keys. `.gitignore` excludes `.env` files and common key file types, and the key above only lives in your terminal session.
 
+## Run the webhook server
+
+You need Go. The webhook secret is a random string that you make up and later enter in the GitHub webhook settings as well. Generate one with `openssl rand -hex 32`, and set it in your terminal session only:
+
+```bash
+read -s GITHUB_WEBHOOK_SECRET
+export GITHUB_WEBHOOK_SECRET
+export DATABASE_URL='postgres://triage:triage-local-dev@127.0.0.1:5432/triage'
+docker compose up -d
+go run ./cmd/server
+```
+
+`docker-compose.yml` starts a local Postgres with the pgvector extension, and the SQL files in `migrations/` create the tables the first time it starts. The password in that URL is a throwaway for local development.
+
+To try it without GitHub, send a signed request yourself:
+
+```bash
+body='{"action":"opened","issue":{"number":1,"title":"x","body":"y","html_url":"u"},"repository":{"full_name":"a/b"}}'
+sig=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$GITHUB_WEBHOOK_SECRET" | sed 's/^.* //')
+curl -i -X POST localhost:8080/webhook/github \
+  -H "X-GitHub-Event: issues" -H "X-GitHub-Delivery: test-1" \
+  -H "X-Hub-Signature-256: sha256=$sig" -d "$body"
+```
+
+A valid request answers `202`, and a wrong signature answers `401`. `GET /healthz` answers `ok`. Run the tests with `go test ./internal/webhook`.
+
 ## Evaluation
 
 How good is the classifier? It is measured, not guessed.
@@ -103,13 +130,17 @@ To repeat the run, collect and label your own issues with `cmd/fetchissues` and 
 - **Model output is validated.** The parser extracts the JSON object from the answer and checks the label and the confidence range, so a malformed or unexpected answer is rejected instead of being passed on.
 - **Predictable answers.** The call uses temperature 0 and a cap on output tokens, which keeps classification consistent and the cost bounded.
 - **Model calls go through one small client.** This keeps AWS details in a single place, so a self-hosted model can be added and compared with Bedrock later.
+- **Webhook requests are verified before they are trusted.** The signature is checked over the raw bytes with a constant-time comparison, the JSON is only parsed afterwards, and every authentication failure gets the same `401` answer so a caller learns nothing. The server also limits the body size, uses read and write timeouts, and shuts down gracefully.
+- **Each GitHub delivery is identified by its delivery id.** The id is the key for storing an issue only once, because GitHub can deliver the same event more than once.
+- **Secrets stay out of the repository.** The webhook secret and the database address are read from environment variables.
 
 ## Repository layout
 
 | Folder       | What lives there                                          |
 | ------------ | --------------------------------------------------------- |
 | `cmd/`       | Go entry points (command-line programs and the server)    |
-| `internal/`  | Go packages: Bedrock client and triage logic              |
+| `internal/`  | Go packages: Bedrock client, triage logic, webhook handler |
+| `migrations/`| SQL that creates the database tables                      |
 | `web/`       | React + TypeScript review dashboard (see `web/README.md`) |
 | `docs/`      | API contract, labeling rules and evaluation labels        |
 | `.github/`   | GitHub Actions workflows                                  |
@@ -120,7 +151,8 @@ Backend and infrastructure:
 
 - [x] Project setup, Bedrock access and a working single-issue classifier
 - [x] Evaluation harness: measure accuracy on human-labeled issues
-- [ ] Webhook receiver with signature verification and a Postgres database
+- [x] Webhook receiver with signature verification
+- [ ] Postgres storage with one row per GitHub delivery
 - [ ] Duplicate detection with embeddings and pgvector
 - [ ] Queue and worker with timeouts, retries, a dead-letter queue and idempotency
 - [ ] Security pass: prompt-injection tests, least-privilege permissions and secrets handling
