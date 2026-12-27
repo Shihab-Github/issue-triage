@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/shihab-github/issue-triage/internal/store"
 	"github.com/shihab-github/issue-triage/internal/webhook"
 )
 
@@ -22,25 +23,6 @@ func main() {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
-}
-
-// logReceiver is a temporary receiver that only writes a log line.
-// The next step replaces it with one that stores the issue in Postgres.
-type logReceiver struct {
-	logger *slog.Logger
-}
-
-func (l logReceiver) ReceiveIssue(ctx context.Context, deliveryID string, event webhook.IssueEvent) error {
-	// Only identifiers and sizes are logged. Issue text is written by strangers,
-	// so it stays out of the logs.
-	l.logger.Info("issue received",
-		"delivery", deliveryID,
-		"repository", event.Repository.FullName,
-		"number", event.Issue.Number,
-		"title_length", len(event.Issue.Title),
-		"body_length", len(event.Issue.Body),
-	)
-	return nil
 }
 
 func run() error {
@@ -53,9 +35,26 @@ func run() error {
 		return errors.New("GITHUB_WEBHOOK_SECRET is not set")
 	}
 
+	// The database address (with its password) also comes from the environment.
+	databaseURL := os.Getenv("DATABASE_URL")
+	if databaseURL == "" {
+		return errors.New("DATABASE_URL is not set")
+	}
+
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
-	handler, err := webhook.NewHandler(secret, logReceiver{logger: logger}, logger)
+	// A wrong address or password should stop the server at startup,
+	// so the connection is checked here and not on the first webhook.
+	connectContext, cancelConnect := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelConnect()
+
+	issueStore, err := store.New(connectContext, databaseURL, logger)
+	if err != nil {
+		return fmt.Errorf("open store: %w", err)
+	}
+	defer issueStore.Close()
+
+	handler, err := webhook.NewHandler(secret, issueStore, logger)
 	if err != nil {
 		return fmt.Errorf("create webhook handler: %w", err)
 	}
