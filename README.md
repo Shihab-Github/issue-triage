@@ -32,6 +32,7 @@ This diagram shows the planned design. The worker calls the model to label an is
 - **Response handling (`internal/triage`):** the system prompt, a builder that wraps the issue text in `<issue>` tags, and a parser that checks the model's JSON before anything uses it.
 - **Evaluation harness (`cmd/fetchissues`, `cmd/review`, `cmd/split`, `cmd/eval`, `internal/eval`):** collects labeled issues from GitHub, lets a person verify the labels by hand, splits them into dev and test sets, runs the classifier and prints accuracy, per-class recall and precision, a confusion matrix, confidence buckets, mistakes and cost.
 - **Webhook receiver (`cmd/server`, `internal/webhook`):** an HTTP server that accepts GitHub `issues` webhooks. It verifies the HMAC-SHA256 signature over the raw request body before it reads anything else, limits the body size, answers quickly, and hands each newly opened issue to a receiver interface. Verified issues are stored in Postgres (`internal/store`), and a repeated delivery of the same event is stored only once. It is covered by unit tests, including GitHub's documented signature example (see [Run the webhook server](#run-the-webhook-server)).
+- **Duplicate search (`cmd/embedissues`, `cmd/pairs`, `cmd/pairscore`, `internal/embedding`, `internal/store`):** turns each issue into an embedding with Amazon Titan Text Embeddings V2, stores it in Postgres with pgvector, and finds the earlier issues in the same repository that are closest in meaning. The score cut-off was chosen from a measured pair review (see [Duplicate detection](#duplicate-detection)). It is not yet connected to the webhook; that comes with the queue and worker.
 - **Review dashboard (`web/`):** a React and TypeScript dashboard with a queue, a detail pane, streamed draft replies and approve or reject, built against the API contract in `docs/API.md` and a mock backend.
 - **CI for the dashboard** with GitHub Actions.
 
@@ -124,6 +125,33 @@ The cost is about US$1.1 per 1,000 issues with Claude Haiku 4.5 at the Stockholm
 
 To repeat the run, collect and label your own issues with `cmd/fetchissues` and `cmd/review`, split them with `cmd/split`, then run `go run ./cmd/eval -split dev`. The raw issue text is not committed because it is third-party content. The labels are in [docs/eval/labels.csv](docs/eval/labels.csv).
 
+## Duplicate detection
+
+Can a similarity score find duplicate issues? It was measured before choosing a cut-off.
+
+- **How it works:** each issue (title first, then body, at most 8,000 characters) becomes a 1,024-number vector. Postgres with pgvector returns the earlier issues in the same repository with the highest cosine similarity, and an HNSW index keeps the search fast.
+- **Review:** the 40 most similar pairs among the 145 issues, plus 10 random control pairs from lower ranks, were shuffled and shown without their scores (`cmd/pairsheet`). Each pair got one label: `d` duplicate (same problem), `r` related (same area, different problem) or `x` different.
+- **Who labeled:** the labels come from Claude, a language model, not from a maintainer. Eleven pairs were looked at a second time and 10 kept their label, which shows consistency, not agreement with a human. The labels are in [docs/eval/pair-labels.csv](docs/eval/pair-labels.csv) and are marked `claude`.
+
+| Suggest pairs at or above | Pairs | Real duplicates | Precision |
+| ------------------------- | ----- | --------------- | --------- |
+| 0.85                      | 2     | 1               | 50%       |
+| 0.70                      | 5     | 3               | 60%       |
+| 0.65                      | 7     | 3               | 43%       |
+| 0.62                      | 15    | 6               | 40%       |
+| 0.60                      | 22    | 6               | 27%       |
+| 0.55                      | 40    | 6               | 15%       |
+
+What it shows:
+
+- All 6 duplicates are in the top 14 of about 10,400 possible pairs, with scores from 0.625 up, so the ranking puts real duplicates first. None of the 10 random control pairs was a duplicate.
+- No cut-off gives high precision. The score measures closeness of topic, not "same problem": one real duplicate scored 0.74, while two different bugs in the same code scored 0.87.
+- **Decision:** show at most 3 candidates with a score of at least 0.62, ranked, with the score visible, and never act on them automatically. A maintainer decides.
+
+Limits: only 6 duplicates were found, one repository, a 145-issue sample, one labeler (a language model), and recall can only be partly checked. With the second-pass label, 7 pairs count as duplicates and the lowest scores 0.565, below the cut-off, so about one real duplicate in seven could be missed.
+
+To repeat it: `go run ./cmd/embedissues`, then `go run ./cmd/pairsheet`, label the sheet, then `go run ./cmd/pairscore`. Embedding the 145 issues used about 48,000 tokens.
+
 ## Design notes
 
 - **Issue text is untrusted input.** It is written by strangers, so the system prompt tells the model to treat everything inside the `<issue>` tags as data and never follow instructions found there. This is a first layer only. Attacks against it, and a stronger defense, are planned for the security phase.
@@ -153,7 +181,7 @@ Backend and infrastructure:
 - [x] Evaluation harness: measure accuracy on human-labeled issues
 - [x] Webhook receiver with signature verification
 - [x] Postgres storage with one row per GitHub delivery
-- [ ] Duplicate detection with embeddings and pgvector
+- [x] Duplicate search with embeddings and pgvector, with a measured cut-off
 - [ ] Queue and worker with timeouts, retries, a dead-letter queue and idempotency
 - [ ] Security pass: prompt-injection tests, least-privilege permissions and secrets handling
 - [ ] Resilience: circuit breaker and fallback for model calls
